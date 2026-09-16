@@ -87,12 +87,6 @@ final class SessionViewModel {
         await loadProfile()
     }
 
-    /// PLACEHOLDER for Stripe: marks membership active, then advances.
-    func activateMembership() async throws {
-        try await OnboardingService.shared.activateMembership()
-        await loadProfile()
-    }
-
     // MARK: Private
 
     /// The destination for an approved member depends on onboarding progress:
