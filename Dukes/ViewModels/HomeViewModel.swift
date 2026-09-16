@@ -2,8 +2,8 @@
 //  HomeViewModel.swift
 //  Dukes
 //
-//  Loads Home content: hero gallery, announcements (primary), and compact
-//  teasers for the next event and newest partner.
+//  Loads the announcements pinned above the feed on Home. The feed itself is
+//  FeedViewModel.
 //
 
 import Foundation
@@ -13,31 +13,13 @@ import Observation
 @Observable
 final class HomeViewModel {
 
-    enum LoadState {
-        case idle
-        case loading
-        case loaded
-        case failed(String)
-    }
-
-    private(set) var state: LoadState = .idle
     private(set) var announcements: [Announcement] = []
-    private(set) var nextEvent: Event?
-    private(set) var newestPartner: Partner?
 
+    /// Announcements are a header above the feed, so a failure here stays
+    /// quiet rather than replacing the feed with an error.
     func load() async {
-        if announcements.isEmpty { state = .loading }
-        do {
-            async let announcements = HomeService.shared.recentAnnouncements()
-            async let event = HomeService.shared.nextEvent()
-            async let partner = HomeService.shared.newestPartner()
-
-            self.announcements = try await announcements
-            self.nextEvent = try await event
-            self.newestPartner = try await partner
-            state = .loaded
-        } catch {
-            state = .failed(friendlyMessage(for: error))
+        if let latest = try? await HomeService.shared.recentAnnouncements(limit: 2) {
+            announcements = latest
         }
     }
 }

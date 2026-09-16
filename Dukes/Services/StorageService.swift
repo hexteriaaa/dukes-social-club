@@ -63,6 +63,17 @@ final class StorageService {
         )
     }
 
+    /// Upload a feed photo into the member's own folder. The post-images
+    /// policy compares the folder name to the lowercase auth uid, and the
+    /// posts insert policy only accepts URLs from that folder (0011).
+    func uploadPostImage(data: Data, userID: UUID) async throws -> String {
+        try await upload(
+            data: data,
+            bucket: "post-images",
+            path: "\(userID.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg"
+        )
+    }
+
     // MARK: Private
 
     private func upload(data: Data, bucket: String, path: String) async throws -> String {

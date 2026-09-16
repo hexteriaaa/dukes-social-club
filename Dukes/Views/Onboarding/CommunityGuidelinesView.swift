@@ -65,7 +65,7 @@ struct CommunityGuidelinesView: View {
                         .padding(.top, DukesTheme.Spacing.sm)
 
                     // Zero-tolerance clause (required for user-generated-content apps).
-                    Text("Dukes has zero tolerance for objectionable content or abusive behavior. Content or members that violate these guidelines will be removed. You can report anything that concerns you from within the app, and we review every report.")
+                    Text("Dukes has zero tolerance for objectionable content or abusive behavior. Content or members that violate these guidelines will be removed. You can report anything that concerns you and block any member from within the app, and we review every report.")
                         .font(.dukesCaption())
                         .foregroundStyle(DukesTheme.textTertiary)
 

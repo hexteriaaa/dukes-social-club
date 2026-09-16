@@ -17,6 +17,10 @@ struct MemberDetailView: View {
     let member: DirectoryMember
 
     @State private var showReport = false
+    @State private var isBlocked = false
+    @State private var showBlockConfirm = false
+    @State private var isUpdatingBlock = false
+    @State private var blockError: String?
 
     private var isYou: Bool { member.id == session.profile?.id }
 
@@ -59,6 +63,19 @@ struct MemberDetailView: View {
                     }
                 }
 
+                if isBlocked {
+                    Label("You've blocked \(member.displayName). Neither of you sees the other's posts or replies.", systemImage: "hand.raised")
+                        .font(.dukesCaption())
+                        .foregroundStyle(DukesTheme.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if let blockError {
+                    Text(blockError)
+                        .font(.dukesCaption())
+                        .foregroundStyle(DukesTheme.error)
+                }
+
                 if isYou {
                     Text("This is how other members see you. Edit what's shared from My Profile.")
                         .font(.dukesCaption())
@@ -79,10 +96,23 @@ struct MemberDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if !isYou {
                     Menu {
-                        Button(role: .destructive) {
+                        Button {
                             showReport = true
                         } label: {
                             Label("Report Member", systemImage: "flag")
+                        }
+                        if isBlocked {
+                            Button {
+                                Task { await setBlocked(false) }
+                            } label: {
+                                Label("Unblock Member", systemImage: "hand.raised.slash")
+                            }
+                        } else {
+                            Button(role: .destructive) {
+                                showBlockConfirm = true
+                            } label: {
+                                Label("Block Member", systemImage: "hand.raised")
+                            }
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
@@ -98,6 +128,39 @@ struct MemberDetailView: View {
                 contentLabel: "this member",
                 reporterID: session.profile?.id
             )
+        }
+        .confirmationDialog(
+            "Block \(member.displayName)?",
+            isPresented: $showBlockConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Block", role: .destructive) {
+                Task { await setBlocked(true) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You won't see each other's posts or replies. You can unblock them here at any time.")
+        }
+        .task {
+            guard !isYou else { return }
+            isBlocked = (try? await FeedService.shared.fetchBlockedIDs().contains(member.id)) ?? false
+        }
+    }
+
+    private func setBlocked(_ blocked: Bool) async {
+        guard let me = session.profile?.id, !isUpdatingBlock else { return }
+        isUpdatingBlock = true
+        blockError = nil
+        defer { isUpdatingBlock = false }
+        do {
+            if blocked {
+                try await FeedService.shared.block(memberId: member.id, by: me)
+            } else {
+                try await FeedService.shared.unblock(memberId: member.id, by: me)
+            }
+            isBlocked = blocked
+        } catch {
+            blockError = friendlyMessage(for: error)
         }
     }
 
