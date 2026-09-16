@@ -1,0 +1,124 @@
+//
+//  AuthView.swift
+//  Dukes
+//
+//  Email + password sign in / sign up.
+//
+
+import SwiftUI
+
+struct AuthView: View {
+    @Environment(SessionViewModel.self) private var session
+    @State private var vm = AuthViewModel()
+    @FocusState private var focus: Field?
+
+    private enum Field { case firstName, email, password }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: DukesTheme.Spacing.xl) {
+                header
+
+                VStack(spacing: DukesTheme.Spacing.md) {
+                    if vm.mode == .signUp {
+                        DukesTextField(
+                            title: "First Name",
+                            text: $vm.firstName,
+                            placeholder: "Alexander",
+                            autocap: .words
+                        )
+                        .focused($focus, equals: .firstName)
+                    }
+
+                    DukesTextField(
+                        title: "Email",
+                        text: $vm.email,
+                        placeholder: "you@example.com",
+                        keyboard: .emailAddress,
+                        autocap: .never
+                    )
+                    .focused($focus, equals: .email)
+
+                    DukesTextField(
+                        title: "Password",
+                        text: $vm.password,
+                        placeholder: vm.mode == .signUp ? "At least 6 characters" : "••••••••",
+                        isSecure: true
+                    )
+                    .focused($focus, equals: .password)
+                }
+
+                if let error = vm.errorMessage {
+                    Text(error)
+                        .font(.dukesCaption())
+                        .foregroundStyle(DukesTheme.error)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .transition(.opacity)
+                }
+
+                if let info = vm.infoMessage {
+                    Text(info)
+                        .font(.dukesCaption())
+                        .foregroundStyle(DukesTheme.accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .transition(.opacity)
+                }
+
+                VStack(spacing: DukesTheme.Spacing.md) {
+                    DukesPrimaryButton(
+                        title: vm.mode.actionTitle,
+                        isLoading: vm.isSubmitting,
+                        isEnabled: vm.isValid
+                    ) {
+                        focus = nil
+                        Task { await vm.submit(using: session) }
+                    }
+
+                    Button {
+                        withAnimation { vm.toggleMode() }
+                    } label: {
+                        Text(vm.mode.togglePrompt)
+                            .font(.dukesCaption())
+                            .foregroundStyle(DukesTheme.textSecondary)
+                    }
+                }
+
+                if vm.mode == .signUp {
+                    Text("Membership is reviewed by the club. You'll gain access once approved.")
+                        .font(.dukesCaption())
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(DukesTheme.textTertiary)
+                        .padding(.top, DukesTheme.Spacing.sm)
+                }
+            }
+            .padding(.horizontal, DukesTheme.Spacing.lg)
+            .padding(.top, DukesTheme.Spacing.xxl)
+            .padding(.bottom, DukesTheme.Spacing.xl)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .dukesBackground()
+        .animation(.easeInOut(duration: 0.2), value: vm.mode)
+    }
+
+    private var header: some View {
+        VStack(spacing: DukesTheme.Spacing.md) {
+            DukesWordmark(size: 42)
+            Text("Curated experiences for New York’s finest.")
+                .font(.dukesSerifItalic(16))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(DukesTheme.textSecondary)
+            Text(vm.mode == .signIn ? "Welcome back" : "Request access")
+                .sectionHeaderStyle()
+                .padding(.top, DukesTheme.Spacing.xs)
+        }
+        .padding(.bottom, DukesTheme.Spacing.sm)
+    }
+}
+
+#if DEBUG
+#Preview {
+    AuthView()
+        .environment(SessionViewModel(previewRoute: .signedOut))
+}
+#endif

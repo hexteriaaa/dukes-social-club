@@ -1,0 +1,80 @@
+//
+//  StorageService.swift
+//  Dukes
+//
+//  Uploads images to Supabase Storage buckets and returns public URLs.
+//
+
+import Foundation
+import Supabase
+
+@MainActor
+final class StorageService {
+    static let shared = StorageService()
+
+    private let client = SupabaseManager.shared
+    private init() {}
+
+    // MARK: Public API
+
+    /// Upload an avatar for the given user. Stored under a folder named after the
+    /// user's (lowercased) id so the avatars RLS policy can restrict writes to the owner.
+    func uploadAvatar(data: Data, userID: UUID) async throws -> String {
+        try await upload(
+            data: data,
+            bucket: "avatars",
+            path: "\(userID.uuidString.lowercased())/avatar.jpg"
+        )
+    }
+
+    /// Upload a partner image (admin only, enforced by RLS).
+    func uploadPartnerImage(data: Data) async throws -> String {
+        try await upload(
+            data: data,
+            bucket: "partner-images",
+            path: "\(UUID().uuidString.lowercased()).jpg"
+        )
+    }
+
+    /// Upload an event cover image (admin only).
+    func uploadEventCover(data: Data, eventID: UUID) async throws -> String {
+        try await upload(
+            data: data,
+            bucket: "event-photos",
+            path: "\(eventID.uuidString.lowercased())/cover.jpg"
+        )
+    }
+
+    /// Upload a past-event gallery photo (admin only).
+    func uploadEventPhoto(data: Data, eventID: UUID) async throws -> String {
+        try await upload(
+            data: data,
+            bucket: "event-photos",
+            path: "\(eventID.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg"
+        )
+    }
+
+    /// Upload a curated club gallery photo (admin only, enforced by RLS).
+    func uploadGalleryPhoto(data: Data) async throws -> String {
+        try await upload(
+            data: data,
+            bucket: "gallery-photos",
+            path: "\(UUID().uuidString.lowercased()).jpg"
+        )
+    }
+
+    // MARK: Private
+
+    private func upload(data: Data, bucket: String, path: String) async throws -> String {
+        try await client.storage
+            .from(bucket)
+            .upload(path, data: data, options: FileOptions(contentType: "image/jpeg", upsert: true))
+
+        let publicURL = try client.storage.from(bucket).getPublicURL(path: path)
+
+        // Cache-bust so a replaced image at a stable path refreshes immediately.
+        var components = URLComponents(url: publicURL, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "v", value: String(Int(Date().timeIntervalSince1970)))]
+        return (components?.url ?? publicURL).absoluteString
+    }
+}

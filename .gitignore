@@ -1,0 +1,27 @@
+# Secrets — never commit Supabase keys
+Dukes/Config/Secrets.swift
+
+# macOS
+.DS_Store
+
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+*.xcscmblueprint
+*.moved-aside
+xcuserdata/
+*.xccheckout
+
+# Swift Package Manager
+.swiftpm/
+.build/
+
+# Misc
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Club photos already uploaded to Supabase — no need to version
+assets/gallery-inbox/

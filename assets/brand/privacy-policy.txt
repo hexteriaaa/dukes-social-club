@@ -1,0 +1,112 @@
+PRIVACY POLICY
+
+Last updated: 2 September 2026
+
+Dukes Social Club ("Dukes", "we", "us") runs a private members' club and the
+Dukes iPhone app. This policy explains what we collect, why, and what control
+you have over it. Questions: dukessocialclub@gmail.com
+
+
+WHAT WE COLLECT
+
+Account information. Your email address and a password, used to sign in. Your
+password is stored in encrypted form by our authentication provider and is never
+visible to us.
+
+Profile details. The information you choose to add to your member profile: first
+name, occupation, neighbourhood, interests, Instagram handle, short bio, and a
+profile photo. Everything beyond your first name is optional.
+
+Club activity. Your membership status and member number, your event RSVPs, and
+any photos posted to club galleries.
+
+Payment information. Memberships are billed through Stripe. Your card details go
+directly to Stripe and are never stored on our systems. We keep only a Stripe
+customer reference and your subscription status so we know whether your
+membership is active.
+
+Reports you file. If you report content or another member, we keep the report and
+any detail you add so our team can review it.
+
+
+HOW WE USE IT
+
+We use your information to operate the club: to confirm your membership, to show
+you in the member directory according to your visibility settings, to run events
+and partner perks, to manage billing, and to contact you about your membership.
+
+We do not use your information for advertising, we do not track you across other
+apps or websites, and we do not sell or rent your personal information to anyone.
+
+
+WHO CAN SEE YOUR PROFILE
+
+Your profile is visible only to approved Dukes members inside the app. It is not
+public and it is not indexed by search engines.
+
+You control what appears. Occupation, neighbourhood and Instagram each have their
+own visibility switch in Edit Profile. When a field is switched off, it is not
+shown to other members and is not sent to their devices at all.
+
+Club administrators can see member profiles and applicant email addresses in
+order to review applications and moderate content.
+
+
+WHO WE SHARE IT WITH
+
+We share information only with the service providers that make the app work:
+
+  Supabase - hosting, database, file storage, and authentication.
+  Stripe   - payment processing and subscription billing.
+
+These providers process data on our behalf under their own security and privacy
+obligations. We may also disclose information where the law requires it, or where
+it is necessary to protect the safety of our members.
+
+
+STORAGE AND SECURITY
+
+Your data is stored on secured servers with access controls that limit each
+member to their own information, plus whatever other members have chosen to share
+with the club. Data is transmitted over encrypted connections.
+
+No system is perfectly secure, but we take reasonable steps to protect your
+information and to limit who inside the club can reach it.
+
+
+KEEPING AND DELETING YOUR DATA
+
+We keep your information for as long as you are a member.
+
+You can delete your account at any time from My Profile > Delete Account. This
+permanently removes your profile, photos, RSVPs and associated data. Some records
+may be retained where we are legally required to keep them, such as billing
+records held by Stripe for tax and accounting purposes.
+
+
+YOUR CHOICES
+
+  - Edit or hide any profile field at any time in Edit Profile.
+  - Manage or cancel your membership from My Profile > Manage Membership.
+  - Delete your account and data from My Profile > Delete Account.
+  - Contact us at dukessocialclub@gmail.com with any question about your data,
+    or to request a copy of the information we hold about you.
+
+
+CHILDREN
+
+Dukes is a private club for adults. The app is not intended for anyone under 18,
+and we do not knowingly collect information from children. If you believe a minor
+has created an account, contact us and we will remove it.
+
+
+CHANGES TO THIS POLICY
+
+If we change this policy we will update the date at the top of this page, and
+notify members in the app where the change is significant.
+
+
+CONTACT
+
+Dukes Social Club
+dukessocialclub@gmail.com
