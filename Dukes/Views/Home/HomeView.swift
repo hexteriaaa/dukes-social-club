@@ -132,7 +132,19 @@ struct HomeView: View {
         } message: { _ in
             Text("You won't see each other's posts or replies. You can unblock them from their profile in Members.")
         }
-        .task { await reloadAll() }
+        // .task re-runs whenever Home reappears (tab switches, closing a
+        // full-screen photo). Only load the first time, so paging and scroll
+        // position survive; refresh is pull-to-refresh or an explicit action.
+        .task {
+            guard case .idle = feed.state else { return }
+            await reloadAll()
+        }
+    }
+
+    private func open(_ post: FeedPost) {
+        // A quick double tap must not push the same post twice.
+        guard path.last?.id != post.id else { return }
+        path.append(post)
     }
 
     private func reloadAll() async {
@@ -215,7 +227,7 @@ struct HomeView: View {
                         post: post,
                         viewerId: viewerId,
                         viewerIsAdmin: viewerIsAdmin,
-                        onOpen: { path.append(post) },
+                        onOpen: { open(post) },
                         onLike: {
                             guard let viewerId else { return }
                             Task { await feed.toggleLike(post, profileId: viewerId) }

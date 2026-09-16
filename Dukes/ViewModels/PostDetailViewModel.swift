@@ -56,8 +56,13 @@ final class PostDetailViewModel {
             let replies = try await FeedService.shared.fetchComments(postId: post.id)
             post = fresh
             comments = replies
+            actionError = nil
             state = .loaded
         } catch {
+            if isCancellation(error) {
+                if comments.isEmpty, !isUnavailable { state = .idle }
+                return
+            }
             if comments.isEmpty {
                 state = .failed(friendlyMessage(for: error))
             } else {
@@ -112,7 +117,7 @@ final class PostDetailViewModel {
     /// Returns true when the post was deleted.
     func deletePost() async -> Bool {
         do {
-            try await FeedService.shared.deletePost(id: post.id)
+            try await FeedService.shared.deletePost(id: post.id, imageURL: post.imageURL)
             return true
         } catch {
             actionError = friendlyMessage(for: error)

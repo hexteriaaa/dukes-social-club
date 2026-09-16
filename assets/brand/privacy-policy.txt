@@ -1,6 +1,6 @@
 PRIVACY POLICY
 
-Last updated: 2 September 2026
+Last updated: 16 September 2026
 
 Dukes Social Club ("Dukes", "we", "us") runs a private members' club and the
 Dukes iPhone app. This policy explains what we collect, why, and what control
@@ -20,13 +20,17 @@ profile photo. Everything beyond your first name is optional.
 Club activity. Your membership status and member number, your event RSVPs, and
 any photos posted to club galleries.
 
+Posts and replies. What you share in the members' feed: posts, the photos you
+attach to them, replies, and likes.
+
 Payment information. Memberships are billed through Stripe. Your card details go
 directly to Stripe and are never stored on our systems. We keep only a Stripe
 customer reference and your subscription status so we know whether your
 membership is active.
 
-Reports you file. If you report content or another member, we keep the report and
-any detail you add so our team can review it.
+Reports and blocks. If you report content or another member, we keep the report
+and any detail you add so our team can review it. If you block a member, we keep
+that choice so their posts and replies stay hidden from you, and yours from them.
 
 
 HOW WE USE IT
@@ -39,17 +43,20 @@ We do not use your information for advertising, we do not track you across other
 apps or websites, and we do not sell or rent your personal information to anyone.
 
 
-WHO CAN SEE YOUR PROFILE
+WHO CAN SEE YOUR PROFILE AND POSTS
 
-Your profile is visible only to approved Dukes members inside the app. It is not
-public and it is not indexed by search engines.
+Your profile, posts, photos, replies and likes are visible only to approved Dukes
+members inside the app. They are not public and are not indexed by search engines.
+Posts, replies and likes are visible to all approved members, except any member
+you have blocked or who has blocked you.
 
 You control what appears. Occupation, neighbourhood and Instagram each have their
 own visibility switch in Edit Profile. When a field is switched off, it is not
 shown to other members and is not sent to their devices at all.
 
-Club administrators can see member profiles and applicant email addresses in
-order to review applications and moderate content.
+Club administrators can see member profiles, applicant email addresses and
+reports in order to review applications and remove content that breaks the
+Community Guidelines.
 
 
 WHO WE SHARE IT WITH
@@ -79,7 +86,8 @@ KEEPING AND DELETING YOUR DATA
 We keep your information for as long as you are a member.
 
 You can delete your account at any time from My Profile > Delete Account. This
-permanently removes your profile, photos, RSVPs and associated data. Some records
+permanently removes your profile, photos, posts, replies, likes, RSVPs and
+associated data. You can also delete any individual post or reply you have made. Some records
 may be retained where we are legally required to keep them, such as billing
 records held by Stripe for tax and accounting purposes.
 
@@ -87,6 +95,7 @@ records held by Stripe for tax and accounting purposes.
 YOUR CHOICES
 
   - Edit or hide any profile field at any time in Edit Profile.
+  - Delete any post or reply you have made, and block any member.
   - Manage or cancel your membership from My Profile > Manage Membership.
   - Delete your account and data from My Profile > Delete Account.
   - Contact us at dukessocialclub@gmail.com with any question about your data,

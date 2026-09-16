@@ -18,6 +18,8 @@ struct MyProfileView: View {
     @State private var deleteError: String?
     @State private var isLoadingPortal = false
     @State private var portalError: String?
+    @State private var showGuidelines = false
+    @State private var showPrivacy = false
 
     var body: some View {
         NavigationStack {
@@ -96,6 +98,8 @@ struct MyProfileView: View {
 
                 membershipSection(profile)
 
+                aboutSection
+
                 // Admin-only tools (this screen lives under the "More" tab)
                 if profile.isAdmin {
                     adminSection
@@ -123,6 +127,61 @@ struct MyProfileView: View {
             .padding(.horizontal, DukesTheme.Spacing.lg)
             .padding(.bottom, DukesTheme.Spacing.xl)
         }
+    }
+
+    // MARK: About
+
+    /// Guidelines, privacy policy, and contact stay reachable after onboarding
+    /// (App Review checks that members can find these at any time).
+    private var aboutSection: some View {
+        DukesCard {
+            VStack(alignment: .leading, spacing: DukesTheme.Spacing.md) {
+                Text("About").sectionHeaderStyle()
+
+                aboutRow("Community Guidelines", systemImage: "text.book.closed") {
+                    showGuidelines = true
+                }
+                Divider().overlay(DukesTheme.hairline)
+                aboutRow("Privacy Policy", systemImage: "lock.shield") {
+                    showPrivacy = true
+                }
+                Divider().overlay(DukesTheme.hairline)
+                aboutRow("Contact Dukes", systemImage: "envelope", trailingSystemImage: "arrow.up.right") {
+                    if let url = URL(string: "mailto:dukessocialclub@gmail.com") {
+                        openURL(url)
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showGuidelines) {
+            CommunityGuidelinesSheet()
+        }
+        .sheet(isPresented: $showPrivacy) {
+            PrivacyPolicyView()
+        }
+    }
+
+    private func aboutRow(
+        _ title: String,
+        systemImage: String,
+        trailingSystemImage: String = "chevron.right",
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: DukesTheme.Spacing.sm) {
+                Image(systemName: systemImage)
+                    .frame(width: 22)
+                Text(title)
+                Spacer()
+                Image(systemName: trailingSystemImage)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(DukesTheme.textTertiary)
+            }
+            .font(.dukesBody())
+            .foregroundStyle(DukesTheme.textPrimary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: Membership

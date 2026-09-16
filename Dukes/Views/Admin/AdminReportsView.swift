@@ -234,7 +234,9 @@ private struct ReportedFeedItem: View {
         isRemoving = true
         defer { isRemoving = false }
         do {
-            try await FeedService.shared.removeReportedContent(kind: kind, id: id)
+            var imageURL: String?
+            if case .found(let content) = phase { imageURL = content.imageURL }
+            try await FeedService.shared.removeReportedContent(kind: kind, id: id, imageURL: imageURL)
             phase = .alreadyRemoved
             await onRemoved()
         } catch {

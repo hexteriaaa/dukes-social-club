@@ -36,8 +36,14 @@ final class FeedViewModel {
             let page = try await FeedService.shared.fetchFeed()
             posts = page
             reachedEnd = page.count < FeedService.pageSize
+            actionError = nil
             state = .loaded
         } catch {
+            if isCancellation(error) {
+                // The view went away mid-load; retry next time it appears.
+                if posts.isEmpty { state = .idle }
+                return
+            }
             if posts.isEmpty {
                 state = .failed(friendlyMessage(for: error))
             } else {
@@ -59,7 +65,9 @@ final class FeedViewModel {
             posts += page.filter { !known.contains($0.id) }
             reachedEnd = page.count < FeedService.pageSize
         } catch {
-            actionError = friendlyMessage(for: error)
+            if !isCancellation(error) {
+                actionError = friendlyMessage(for: error)
+            }
         }
     }
 
@@ -81,7 +89,7 @@ final class FeedViewModel {
 
     func delete(_ post: FeedPost) async {
         do {
-            try await FeedService.shared.deletePost(id: post.id)
+            try await FeedService.shared.deletePost(id: post.id, imageURL: post.imageURL)
             remove(postId: post.id)
         } catch {
             actionError = friendlyMessage(for: error)

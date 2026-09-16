@@ -53,12 +53,17 @@ final class FeedService {
             .execute()
     }
 
-    func deletePost(id: UUID) async throws {
+    /// Deletes the post (replies and likes cascade), then its photo. The row
+    /// goes first so a failed delete never leaves a live post without its image.
+    func deletePost(id: UUID, imageURL: String?) async throws {
         try await client
             .from("posts")
             .delete()
             .eq("id", value: id)
             .execute()
+        if let imageURL {
+            await StorageService.shared.removePostImage(urlString: imageURL)
+        }
     }
 
     func setLiked(_ liked: Bool, postId: UUID, profileId: UUID) async throws {
@@ -156,9 +161,9 @@ final class FeedService {
         return rows.first
     }
 
-    func removeReportedContent(kind: String, id: UUID) async throws {
+    func removeReportedContent(kind: String, id: UUID, imageURL: String?) async throws {
         if kind == "post" {
-            try await deletePost(id: id)
+            try await deletePost(id: id, imageURL: imageURL)
         } else {
             try await deleteComment(id: id)
         }

@@ -91,6 +91,11 @@ struct PostDetailView: View {
         .toolbarBackground(DukesTheme.background, for: .navigationBar)
         .task { await vm.load() }
         .onChange(of: vm.post) { _, updated in onChange(updated) }
+        .onChange(of: vm.isUnavailable) { _, gone in
+            // Removed by an admin or hidden by a block since the feed loaded:
+            // take it out of the feed too, so it can't be liked or opened again.
+            if gone { onRemoved(vm.post.id) }
+        }
         .sheet(item: $reportTarget) { target in
             ReportSheet(
                 contentType: target.contentType,

@@ -22,6 +22,7 @@ struct NewPostView: View {
     @State private var isLoadingPhoto = false
     @State private var isPosting = false
     @State private var errorMessage: String?
+    @State private var showGuidelines = false
     @FocusState private var isEditorFocused: Bool
 
     private static let characterLimit = 2000
@@ -106,10 +107,17 @@ struct NewPostView: View {
                             .foregroundStyle(DukesTheme.error)
                     }
 
-                    Text("Posts are visible to every approved member. Please keep them in line with the Community Guidelines.")
+                    VStack(alignment: .leading, spacing: DukesTheme.Spacing.xs) {
+                        Text("Posts are visible to every approved member. Please keep them in line with the Community Guidelines.")
+                            .font(.dukesCaption())
+                            .foregroundStyle(DukesTheme.textTertiary)
+                        Button("Read the Community Guidelines") {
+                            showGuidelines = true
+                        }
                         .font(.dukesCaption())
-                        .foregroundStyle(DukesTheme.textTertiary)
-                        .padding(.top, DukesTheme.Spacing.sm)
+                        .foregroundStyle(DukesTheme.accent)
+                    }
+                    .padding(.top, DukesTheme.Spacing.sm)
                 }
                 .padding(DukesTheme.Spacing.lg)
             }
@@ -142,6 +150,9 @@ struct NewPostView: View {
                 Task { await loadPhoto(item) }
             }
             .onAppear { isEditorFocused = true }
+            .sheet(isPresented: $showGuidelines) {
+                CommunityGuidelinesSheet()
+            }
         }
         .interactiveDismissDisabled(isPosting || !trimmedText.isEmpty || imageData != nil)
     }

@@ -74,6 +74,46 @@ final class StorageService {
         )
     }
 
+    /// Best-effort removal of a post photo after its post is deleted, so a
+    /// removed post's image doesn't stay reachable at its public URL. Owners
+    /// and admins are allowed by the post-images policies (0011/0012).
+    func removePostImage(urlString: String) async {
+        guard let path = Self.objectPath(fromPublicURL: urlString, bucket: "post-images") else { return }
+        _ = try? await client.storage.from("post-images").remove(paths: [path])
+    }
+
+    /// Best-effort removal of everything a member uploaded (feed photos and
+    /// avatar) before their account is deleted — deleting the auth user
+    /// cascades table rows but never touches Storage.
+    func removeAllMedia(for userID: UUID) async {
+        let folder = userID.uuidString.lowercased()
+        let pageSize = 100
+        var offset = 0
+        var paths: [String] = []
+        while true {
+            guard let page = try? await client.storage
+                .from("post-images")
+                .list(path: folder, options: SearchOptions(limit: pageSize, offset: offset))
+            else { break }
+            paths += page.map { "\(folder)/\($0.name)" }
+            if page.count < pageSize { break }
+            offset += pageSize
+        }
+        if !paths.isEmpty {
+            _ = try? await client.storage.from("post-images").remove(paths: paths)
+        }
+        _ = try? await client.storage.from("avatars").remove(paths: ["\(folder)/avatar.jpg"])
+    }
+
+    /// "…/storage/v1/object/public/<bucket>/<uid>/<file>.jpg?v=123" -> "<uid>/<file>.jpg"
+    private static func objectPath(fromPublicURL urlString: String, bucket: String) -> String? {
+        guard let url = URL(string: urlString) else { return nil }
+        let marker = "/object/public/\(bucket)/"
+        guard let range = url.path.range(of: marker) else { return nil }
+        let path = String(url.path[range.upperBound...])
+        return path.isEmpty ? nil : path
+    }
+
     // MARK: Private
 
     private func upload(data: Data, bucket: String, path: String) async throws -> String {
