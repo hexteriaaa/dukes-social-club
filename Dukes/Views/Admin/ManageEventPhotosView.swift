@@ -32,8 +32,7 @@ struct ManageEventPhotosView: View {
                 PhotosPicker(
                     selection: $photoItems,
                     maxSelectionCount: 30,
-                    matching: .images,
-                    photoLibrary: .shared()
+                    matching: .images
                 ) {
                     HStack(spacing: DukesTheme.Spacing.sm) {
                         if let progress = uploadProgress {

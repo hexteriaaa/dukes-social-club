@@ -80,7 +80,7 @@ struct NewPostView: View {
                     }
 
                     HStack(spacing: DukesTheme.Spacing.md) {
-                        PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
+                        PhotosPicker(selection: $photoItem, matching: .images) {
                             Label(imageData == nil ? "Add Photo" : "Change Photo", systemImage: "photo")
                                 .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(DukesTheme.accent)
