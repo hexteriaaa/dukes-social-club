@@ -19,6 +19,9 @@ struct AdminHubView: View {
                 }
 
                 section("Content") {
+                    AdminLink(title: "Manage Announcements", systemImage: "megaphone") {
+                        ManageAnnouncementsView()
+                    }
                     AdminLink(title: "Manage Events", systemImage: "calendar") {
                         ManageEventsView()
                     }
@@ -28,7 +31,6 @@ struct AdminHubView: View {
                     AdminLink(title: "Manage Gallery", systemImage: "photo.on.rectangle.angled") {
                         ManageGalleryView()
                     }
-                    // Manage Announcements is added in the next increment.
                 }
 
                 section("Moderation") {
