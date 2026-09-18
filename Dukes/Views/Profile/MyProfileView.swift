@@ -12,7 +12,6 @@ struct MyProfileView: View {
     @Environment(\.openURL) private var openURL
     @State private var isEditing = false
     @State private var isSigningOut = false
-    @State private var showResetConfirm = false
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
     @State private var deleteError: String?
@@ -363,41 +362,7 @@ struct MyProfileView: View {
                     .foregroundStyle(DukesTheme.textPrimary)
                 }
 
-                Divider().overlay(DukesTheme.hairline)
-
-                Button {
-                    showResetConfirm = true
-                } label: {
-                    HStack(spacing: DukesTheme.Spacing.sm) {
-                        Image(systemName: "arrow.counterclockwise")
-                        Text("Reset Onboarding")
-                        Spacer()
-                    }
-                    .font(.dukesBody())
-                    .foregroundStyle(DukesTheme.accent)
-                }
-                .disabled(isSigningOut)
-
-                Text("Signs you out and returns to the start of the onboarding flow.")
-                    .font(.dukesCaption())
-                    .foregroundStyle(DukesTheme.textTertiary)
             }
-        }
-        .confirmationDialog(
-            "Reset onboarding?",
-            isPresented: $showResetConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("Reset & Sign Out", role: .destructive) {
-                Task {
-                    isSigningOut = true
-                    try? await session.signOut()
-                    isSigningOut = false
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You'll be signed out and returned to the sign-in screen.")
         }
     }
 
