@@ -12,6 +12,8 @@ struct Event: Identifiable, Codable, Hashable {
     var title: String
     var description: String?
     var startsAt: Date
+    /// Optional end of the event (0015); nil means only a start time is shown.
+    var endsAt: Date?
     var location: String?
     var dressCode: String?
     var coverImageURL: String?
@@ -26,6 +28,7 @@ struct Event: Identifiable, Codable, Hashable {
         case title
         case description
         case startsAt = "starts_at"
+        case endsAt = "ends_at"
         case location
         case dressCode = "dress_code"
         case coverImageURL = "cover_image_url"
@@ -42,12 +45,31 @@ extension Event {
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
         description = try c.decodeIfPresent(String.self, forKey: .description)
         startsAt = try c.decodeIfPresent(Date.self, forKey: .startsAt) ?? Date()
+        endsAt = try c.decodeIfPresent(Date.self, forKey: .endsAt)
         location = try c.decodeIfPresent(String.self, forKey: .location)
         dressCode = try c.decodeIfPresent(String.self, forKey: .dressCode)
         coverImageURL = try c.decodeIfPresent(String.self, forKey: .coverImageURL)
         linkURL = try c.decodeIfPresent(String.self, forKey: .linkURL)
         rsvpListPublic = try c.decodeIfPresent(Bool.self, forKey: .rsvpListPublic) ?? true
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+    }
+
+    /// "Saturday, 17 October 2026 at 2:00 PM – 5:00 PM", collapsing the date
+    /// when the event ends the same day, or spelling both out when it doesn't.
+    var scheduleText: String {
+        let start = startsAt.formatted(date: .complete, time: .shortened)
+        guard let endsAt else { return start }
+        if Calendar.current.isDate(endsAt, inSameDayAs: startsAt) {
+            return "\(start) – \(endsAt.formatted(date: .omitted, time: .shortened))"
+        }
+        return "\(start) – \(endsAt.formatted(date: .complete, time: .shortened))"
+    }
+
+    /// Shorter form for list rows.
+    var shortScheduleText: String {
+        let start = startsAt.formatted(date: .abbreviated, time: .shortened)
+        guard let endsAt, Calendar.current.isDate(endsAt, inSameDayAs: startsAt) else { return start }
+        return "\(start) – \(endsAt.formatted(date: .omitted, time: .shortened))"
     }
 
     /// The link as a URL, when it's a usable web address.
@@ -63,6 +85,7 @@ struct EventInput: Encodable {
     var title: String
     var description: String?
     var startsAt: Date
+    var endsAt: Date?
     var location: String?
     var dressCode: String?
     var coverImageURL: String?
@@ -73,6 +96,7 @@ struct EventInput: Encodable {
         case title
         case description
         case startsAt = "starts_at"
+        case endsAt = "ends_at"
         case location
         case dressCode = "dress_code"
         case coverImageURL = "cover_image_url"
@@ -87,6 +111,7 @@ struct EventInput: Encodable {
         try c.encode(title, forKey: .title)
         try c.encode(description, forKey: .description)
         try c.encode(startsAt, forKey: .startsAt)
+        try c.encode(endsAt, forKey: .endsAt)
         try c.encode(location, forKey: .location)
         try c.encode(dressCode, forKey: .dressCode)
         try c.encode(coverImageURL, forKey: .coverImageURL)

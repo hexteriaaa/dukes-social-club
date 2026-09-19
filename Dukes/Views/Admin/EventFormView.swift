@@ -19,6 +19,8 @@ struct EventFormView: View {
     @State private var title: String
     @State private var description: String
     @State private var startsAt: Date
+    @State private var hasEndTime: Bool
+    @State private var endsAt: Date
     @State private var location: String
     @State private var dressCode: String
     @State private var linkURL: String
@@ -43,7 +45,10 @@ struct EventFormView: View {
         self.onFinished = onFinished
         _title = State(initialValue: event?.title ?? "")
         _description = State(initialValue: event?.description ?? "")
-        _startsAt = State(initialValue: event?.startsAt ?? Date().addingTimeInterval(60 * 60 * 24 * 7))
+        let start = event?.startsAt ?? Date().addingTimeInterval(60 * 60 * 24 * 7)
+        _startsAt = State(initialValue: start)
+        _hasEndTime = State(initialValue: event?.endsAt != nil)
+        _endsAt = State(initialValue: event?.endsAt ?? start.addingTimeInterval(60 * 60 * 3))
         _location = State(initialValue: event?.location ?? "")
         _dressCode = State(initialValue: event?.dressCode ?? "")
         _linkURL = State(initialValue: event?.linkURL ?? "")
@@ -63,12 +68,31 @@ struct EventFormView: View {
                         DukesTextField(title: "Title", text: $title, autocap: .words)
 
                         VStack(alignment: .leading, spacing: DukesTheme.Spacing.xs) {
-                            Text("Date & Time").sectionHeaderStyle()
+                            Text("Starts").sectionHeaderStyle()
                             DatePicker("", selection: $startsAt, displayedComponents: [.date, .hourAndMinute])
                                 .labelsHidden()
                                 .datePickerStyle(.compact)
                                 .tint(DukesTheme.accent)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        VStack(alignment: .leading, spacing: DukesTheme.Spacing.xs) {
+                            Toggle("Set an end time", isOn: $hasEndTime)
+                                .font(.dukesBody())
+                                .foregroundStyle(DukesTheme.textPrimary)
+                                .tint(DukesTheme.accent)
+                            if hasEndTime {
+                                DatePicker("", selection: $endsAt, in: startsAt.addingTimeInterval(60)...,
+                                           displayedComponents: [.date, .hourAndMinute])
+                                    .labelsHidden()
+                                    .datePickerStyle(.compact)
+                                    .tint(DukesTheme.accent)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        .onChange(of: startsAt) { _, newStart in
+                            // Keep the end after the start; the DB rejects anything else.
+                            if endsAt <= newStart { endsAt = newStart.addingTimeInterval(60 * 60 * 3) }
                         }
 
                         DukesTextField(title: "Location", text: $location, placeholder: "Optional", axis: .vertical)
@@ -206,6 +230,7 @@ struct EventFormView: View {
             title: title.trimmingCharacters(in: .whitespaces),
             description: nilIfBlank(description),
             startsAt: startsAt,
+            endsAt: hasEndTime ? endsAt : nil,
             location: nilIfBlank(location),
             dressCode: nilIfBlank(dressCode),
             coverImageURL: coverURL,

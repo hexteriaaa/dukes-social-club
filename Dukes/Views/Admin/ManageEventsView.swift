@@ -61,7 +61,7 @@ struct ManageEventsView: View {
                                         Text(event.title)
                                             .font(.dukesHeadline())
                                             .foregroundStyle(DukesTheme.textPrimary)
-                                        Text(event.startsAt.formatted(date: .abbreviated, time: .shortened))
+                                        Text(event.shortScheduleText)
                                             .font(.dukesCaption())
                                             .foregroundStyle(DukesTheme.textSecondary)
                                     }

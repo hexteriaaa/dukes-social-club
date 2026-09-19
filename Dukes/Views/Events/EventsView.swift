@@ -77,7 +77,7 @@ private struct EventRow: View {
                 Text(event.title)
                     .font(.dukesHeadline())
                     .foregroundStyle(DukesTheme.textPrimary)
-                Label(event.startsAt.formatted(date: .abbreviated, time: .shortened), systemImage: "clock")
+                Label(event.shortScheduleText, systemImage: "clock")
                     .font(.dukesCaption())
                     .foregroundStyle(DukesTheme.textSecondary)
                 if let location = event.location, !location.isEmpty {

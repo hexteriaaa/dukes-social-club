@@ -32,7 +32,7 @@ struct EventDetailView: View {
                         .font(.dukesTitle())
                         .foregroundStyle(DukesTheme.textPrimary)
 
-                    Label(event.startsAt.formatted(date: .complete, time: .shortened), systemImage: "clock")
+                    Label(event.scheduleText, systemImage: "clock")
                         .font(.dukesCaption())
                         .foregroundStyle(DukesTheme.textSecondary)
                     if let location = event.location, !location.isEmpty {
