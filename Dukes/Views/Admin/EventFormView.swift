@@ -22,6 +22,7 @@ struct EventFormView: View {
     @State private var location: String
     @State private var dressCode: String
     @State private var linkURL: String
+    @State private var rsvpListPublic: Bool
 
     @State private var photoItem: PhotosPickerItem?
     @State private var pickedImageData: Data?
@@ -46,6 +47,7 @@ struct EventFormView: View {
         _location = State(initialValue: event?.location ?? "")
         _dressCode = State(initialValue: event?.dressCode ?? "")
         _linkURL = State(initialValue: event?.linkURL ?? "")
+        _rsvpListPublic = State(initialValue: event?.rsvpListPublic ?? true)
         _currentCoverURL = State(initialValue: event?.coverImageURL)
     }
 
@@ -75,6 +77,20 @@ struct EventFormView: View {
                         DukesTextField(title: "Link", text: $linkURL,
                                        placeholder: "Optional — tickets, venue, RSVP form",
                                        keyboard: .URL, autocap: .never)
+
+                        DukesCard {
+                            VStack(alignment: .leading, spacing: DukesTheme.Spacing.sm) {
+                                Toggle("Members can see who's coming", isOn: $rsvpListPublic)
+                                    .font(.dukesBody())
+                                    .foregroundStyle(DukesTheme.textPrimary)
+                                    .tint(DukesTheme.accent)
+                                Text(rsvpListPublic
+                                     ? "Every member sees the Going / Maybe / Can't Go lists on this event."
+                                     : "Only admins see who answered. Members still RSVP as normal.")
+                                    .font(.dukesCaption())
+                                    .foregroundStyle(DukesTheme.textTertiary)
+                            }
+                        }
                     }
 
                     if let existing {
@@ -193,7 +209,8 @@ struct EventFormView: View {
             location: nilIfBlank(location),
             dressCode: nilIfBlank(dressCode),
             coverImageURL: coverURL,
-            linkURL: normalizedLink(linkURL)
+            linkURL: normalizedLink(linkURL),
+            rsvpListPublic: rsvpListPublic
         )
     }
 

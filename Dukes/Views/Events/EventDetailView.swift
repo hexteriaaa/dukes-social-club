@@ -17,6 +17,10 @@ struct EventDetailView: View {
     }
 
     private var event: Event { vm.event }
+    private var viewerIsAdmin: Bool { session.profile?.isAdmin == true }
+    /// Members only see the list when the admin made it public for this event;
+    /// admins always see it (the RPC enforces the same rule).
+    private var showsAttendees: Bool { event.rsvpListPublic || viewerIsAdmin }
 
     var body: some View {
         ScrollView {
@@ -72,7 +76,9 @@ struct EventDetailView: View {
                     }
                 }
 
-                attendeeList
+                if showsAttendees {
+                    attendeeList
+                }
 
                 if !vm.photos.isEmpty {
                     photoGallery
@@ -142,7 +148,14 @@ struct EventDetailView: View {
     @ViewBuilder
     private var attendeeList: some View {
         VStack(alignment: .leading, spacing: DukesTheme.Spacing.md) {
-            Text("Who's Coming").sectionHeaderStyle()
+            HStack(spacing: DukesTheme.Spacing.sm) {
+                Text("Who's Coming").sectionHeaderStyle()
+                if !event.rsvpListPublic {
+                    Label("Admins only", systemImage: "lock")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(DukesTheme.textTertiary)
+                }
+            }
 
             if vm.attendees.isEmpty {
                 Text("No responses yet.")

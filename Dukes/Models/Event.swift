@@ -17,6 +17,8 @@ struct Event: Identifiable, Codable, Hashable {
     var coverImageURL: String?
     /// Optional link the admin attaches (tickets, RSVP form, venue page).
     var linkURL: String?
+    /// true = every approved member sees who's coming; false = admins only (0014).
+    var rsvpListPublic: Bool
     var createdAt: Date
 
     enum CodingKeys: String, CodingKey {
@@ -28,6 +30,7 @@ struct Event: Identifiable, Codable, Hashable {
         case dressCode = "dress_code"
         case coverImageURL = "cover_image_url"
         case linkURL = "link_url"
+        case rsvpListPublic = "rsvp_list_public"
         case createdAt = "created_at"
     }
 }
@@ -43,6 +46,7 @@ extension Event {
         dressCode = try c.decodeIfPresent(String.self, forKey: .dressCode)
         coverImageURL = try c.decodeIfPresent(String.self, forKey: .coverImageURL)
         linkURL = try c.decodeIfPresent(String.self, forKey: .linkURL)
+        rsvpListPublic = try c.decodeIfPresent(Bool.self, forKey: .rsvpListPublic) ?? true
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
     }
 
@@ -63,6 +67,7 @@ struct EventInput: Encodable {
     var dressCode: String?
     var coverImageURL: String?
     var linkURL: String?
+    var rsvpListPublic: Bool
 
     enum CodingKeys: String, CodingKey {
         case title
@@ -72,6 +77,7 @@ struct EventInput: Encodable {
         case dressCode = "dress_code"
         case coverImageURL = "cover_image_url"
         case linkURL = "link_url"
+        case rsvpListPublic = "rsvp_list_public"
     }
 
     // Every field is encoded, nils included, so clearing a field in the form
@@ -85,6 +91,7 @@ struct EventInput: Encodable {
         try c.encode(dressCode, forKey: .dressCode)
         try c.encode(coverImageURL, forKey: .coverImageURL)
         try c.encode(linkURL, forKey: .linkURL)
+        try c.encode(rsvpListPublic, forKey: .rsvpListPublic)
     }
 }
 
@@ -218,6 +225,7 @@ extension Event {
         dressCode: "Cocktail",
         coverImageURL: nil,
         linkURL: nil,
+        rsvpListPublic: true,
         createdAt: Date()
     )
 }
