@@ -46,6 +46,31 @@ final class AdminService {
             .execute()
     }
 
+    /// Set (or clear, with nil) the joining year shown on a member's profile.
+    /// Admin-only, enforced by the RPC (0013).
+    func setMemberSinceYear(_ id: UUID, year: Int?) async throws {
+        try await client
+            .rpc("set_member_since_year", params: MemberSinceParams(target: id.uuidString, yearValue: year))
+            .execute()
+    }
+
+    private struct MemberSinceParams: Encodable {
+        let target: String
+        let yearValue: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case target
+            case yearValue = "year_value"
+        }
+
+        // Encode nil as an explicit null so the year can be cleared.
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(target, forKey: .target)
+            try c.encode(yearValue, forKey: .yearValue)
+        }
+    }
+
     private struct ApproveParams: Encodable {
         let target: String
         let comp: Bool

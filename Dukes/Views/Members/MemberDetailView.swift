@@ -183,7 +183,7 @@ struct MemberDetailView: View {
                         .tracking(1.5)
                         .foregroundStyle(DukesTheme.accent)
                 }
-                Text("Member since \(member.memberSinceYear)")
+                Text("Member since \(member.memberSinceText)")
                     .font(.dukesCaption())
                     .foregroundStyle(DukesTheme.textTertiary)
             }

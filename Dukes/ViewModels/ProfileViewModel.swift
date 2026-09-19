@@ -25,6 +25,11 @@ final class ProfileViewModel {
     var showOccupation: Bool
     var showNeighborhood: Bool
     var showInstagram: Bool
+    /// The joining year shown on the profile. Only admins may change it (0013),
+    /// and it is saved through an admin RPC, not with the profile row.
+    var memberSinceYearText: String
+    let canEditMemberSince: Bool
+    private let originalMemberSinceYear: Int?
 
     /// Newly picked JPEG data, not yet uploaded. Nil means "photo unchanged".
     var pickedImageData: Data?
@@ -47,10 +52,26 @@ final class ProfileViewModel {
         self.showNeighborhood = profile.showNeighborhood
         self.showInstagram = profile.showInstagram
         self.currentPhotoURL = profile.photoURL
+        self.canEditMemberSince = profile.isAdmin
+        self.originalMemberSinceYear = profile.memberSinceYear
+        self.memberSinceYearText = profile.memberSinceYear.map(String.init) ?? ""
+    }
+
+    /// nil when the field is blank (meaning "use the account's year").
+    private var memberSinceYear: Int? {
+        let trimmed = memberSinceYearText.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : Int(trimmed)
+    }
+
+    var memberSinceYearIsValid: Bool {
+        let trimmed = memberSinceYearText.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return true }
+        guard let year = Int(trimmed) else { return false }
+        return (1900...2100).contains(year)
     }
 
     var isValid: Bool {
-        !firstName.trimmingCharacters(in: .whitespaces).isEmpty
+        !firstName.trimmingCharacters(in: .whitespaces).isEmpty && memberSinceYearIsValid
     }
 
     private var interests: [String] {
@@ -86,7 +107,14 @@ final class ProfileViewModel {
                 showInstagram: showInstagram
             )
 
-            let updated = try await ProfileService.shared.updateProfile(update, id: profileID)
+            var updated = try await ProfileService.shared.updateProfile(update, id: profileID)
+
+            // Saved separately: members can't write this column at all.
+            if canEditMemberSince, memberSinceYear != originalMemberSinceYear {
+                try await AdminService.shared.setMemberSinceYear(profileID, year: memberSinceYear)
+                updated.memberSinceYear = memberSinceYear
+            }
+
             session.setProfile(updated)
             return true
         } catch {

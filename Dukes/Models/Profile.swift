@@ -34,6 +34,8 @@ struct Profile: Identifiable, Codable, Hashable {
     var membershipComped: Bool
     /// Free access until this moment, after which the payment gate applies (0009).
     var trialEndsAt: Date?
+    /// Club-set joining year shown on profiles; admin-only to change (0013).
+    var memberSinceYear: Int?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -56,6 +58,7 @@ struct Profile: Identifiable, Codable, Hashable {
         case subscriptionStatus = "subscription_status"
         case membershipComped = "membership_comped"
         case trialEndsAt = "trial_ends_at"
+        case memberSinceYear = "member_since_year"
     }
 
     var isApproved: Bool { status == "approved" }
@@ -116,6 +119,7 @@ extension Profile {
         // Added by migration 0009 — absent on databases that predate it.
         membershipComped = try c.decodeIfPresent(Bool.self, forKey: .membershipComped) ?? false
         trialEndsAt = try c.decodeIfPresent(Date.self, forKey: .trialEndsAt)
+        memberSinceYear = try c.decodeIfPresent(Int.self, forKey: .memberSinceYear)
     }
 }
 
@@ -171,7 +175,8 @@ extension Profile {
         membershipActivatedAt: Date(),
         subscriptionStatus: "active",
         membershipComped: false,
-        trialEndsAt: nil
+        trialEndsAt: nil,
+        memberSinceYear: nil
     )
 }
 #endif

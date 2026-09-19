@@ -34,6 +34,18 @@ struct EditProfileView: View {
                         DukesTextField(title: "Instagram", text: $vm.instagram, placeholder: "handle (without @)", autocap: .never)
                         DukesTextField(title: "Interests", text: $vm.interestsText, placeholder: "Comma separated, e.g. Jazz, Wine")
                         DukesTextField(title: "Bio", text: $vm.bio, placeholder: "A short introduction", axis: .vertical)
+
+                        if vm.canEditMemberSince {
+                            VStack(alignment: .leading, spacing: DukesTheme.Spacing.xs) {
+                                DukesTextField(title: "Member Since (Year)", text: $vm.memberSinceYearText,
+                                               placeholder: "e.g. 2019", keyboard: .numberPad)
+                                Text(vm.memberSinceYearIsValid
+                                     ? "Shown on your profile. Leave blank to use the year your account was created."
+                                     : "Enter a four-digit year between 1900 and 2100.")
+                                    .font(.dukesCaption())
+                                    .foregroundStyle(vm.memberSinceYearIsValid ? DukesTheme.textTertiary : DukesTheme.error)
+                            }
+                        }
                     }
 
                     visibilityCard

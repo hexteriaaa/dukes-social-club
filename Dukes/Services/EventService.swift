@@ -36,6 +36,15 @@ final class EventService {
 
     /// The current member's RSVP for an event, if any. RLS returns only the
     /// caller's own RSVP rows.
+    /// Everyone who has answered for this event, with their name and photo.
+    /// Visible to every approved member (0013).
+    func fetchAttendees(eventId: UUID) async throws -> [EventAttendee] {
+        try await client
+            .rpc("event_attendees", params: ["target_event": eventId.uuidString])
+            .execute()
+            .value
+    }
+
     func fetchMyRSVP(eventId: UUID, profileId: UUID) async throws -> EventRSVP? {
         let rows: [EventRSVP] = try await client
             .from("event_rsvps")

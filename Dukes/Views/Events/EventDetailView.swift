@@ -9,6 +9,7 @@ import SwiftUI
 
 struct EventDetailView: View {
     @Environment(SessionViewModel.self) private var session
+    @Environment(\.openURL) private var openURL
     @State private var vm: EventDetailViewModel
 
     init(event: Event) {
@@ -40,6 +41,21 @@ struct EventDetailView: View {
                             .font(.dukesCaption())
                             .foregroundStyle(DukesTheme.textSecondary)
                     }
+                    if let link = event.link {
+                        Button {
+                            openURL(link)
+                        } label: {
+                            HStack(spacing: DukesTheme.Spacing.xs) {
+                                Image(systemName: "link")
+                                Text(link.host ?? "Open link")
+                                Image(systemName: "arrow.up.right")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .font(.dukesCaption())
+                            .foregroundStyle(DukesTheme.accent)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
 
                 if vm.isUpcoming {
@@ -55,6 +71,8 @@ struct EventDetailView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
+
+                attendeeList
 
                 if !vm.photos.isEmpty {
                     photoGallery
@@ -118,6 +136,54 @@ struct EventDetailView: View {
         }
         .buttonStyle(.plain)
         .disabled(vm.isSavingRSVP)
+    }
+
+    /// Who has answered. Visible to every approved member.
+    @ViewBuilder
+    private var attendeeList: some View {
+        VStack(alignment: .leading, spacing: DukesTheme.Spacing.md) {
+            Text("Who's Coming").sectionHeaderStyle()
+
+            if vm.attendees.isEmpty {
+                Text("No responses yet.")
+                    .font(.dukesCaption())
+                    .foregroundStyle(DukesTheme.textTertiary)
+            } else {
+                ForEach(RSVPStatus.allCases) { status in
+                    let group = vm.attendees(for: status)
+                    if !group.isEmpty {
+                        VStack(alignment: .leading, spacing: DukesTheme.Spacing.sm) {
+                            HStack(spacing: DukesTheme.Spacing.xs) {
+                                Image(systemName: status.systemImage)
+                                Text("\(status.label) · \(group.count)")
+                            }
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(status == .going ? DukesTheme.accent : DukesTheme.textSecondary)
+
+                            ForEach(group) { attendee in
+                                HStack(spacing: DukesTheme.Spacing.sm) {
+                                    AvatarView(
+                                        urlString: attendee.photoURL,
+                                        fallbackInitial: attendee.displayName,
+                                        size: 30
+                                    )
+                                    Text(attendee.displayName)
+                                        .font(.dukesBody())
+                                        .foregroundStyle(DukesTheme.textPrimary)
+                                    Spacer()
+                                    if let number = attendee.memberNumber {
+                                        Text(String(format: "No. %03d", number))
+                                            .font(.system(size: 11))
+                                            .tracking(1)
+                                            .foregroundStyle(DukesTheme.textTertiary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var photoGallery: some View {

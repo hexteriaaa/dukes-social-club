@@ -24,6 +24,8 @@ struct DirectoryMember: Identifiable, Codable, Hashable {
     /// nil when the member hides this field (redacted server-side).
     var instagram: String?
     var createdAt: Date
+    /// The club-set joining year, falling back to the account's year (0013).
+    var memberSinceYear: Int?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -36,6 +38,7 @@ struct DirectoryMember: Identifiable, Codable, Hashable {
         case neighborhood
         case instagram
         case createdAt = "created_at"
+        case memberSinceYear = "member_since_year"
     }
 
     // MARK: Display helpers
@@ -69,9 +72,11 @@ struct DirectoryMember: Identifiable, Codable, Hashable {
         return URL(string: "https://instagram.com/\(handle)")
     }
 
-    /// Year the member joined, e.g. "2026".
-    var memberSinceYear: String {
-        createdAt.formatted(.dateTime.year())
+    /// Year the member joined, e.g. "2019" — the club's value when set,
+    /// otherwise the year the account was created.
+    var memberSinceText: String {
+        if let memberSinceYear { return String(memberSinceYear) }
+        return createdAt.formatted(.dateTime.year())
     }
 
     /// A–Z index key; anything that doesn't start with a letter lands under "#".
@@ -108,18 +113,19 @@ extension DirectoryMember {
         occupation: "Architect",
         neighborhood: "West Village",
         instagram: "alex.o",
-        createdAt: Date()
+        createdAt: Date(),
+        memberSinceYear: nil
     )
 
     static let previewList: [DirectoryMember] = [
         .preview,
         DirectoryMember(id: UUID(), firstName: "Bianca", photoURL: nil, memberNumber: 7,
                         bio: nil, interests: ["Film", "Running"], occupation: "Gallerist",
-                        neighborhood: "Tribeca", instagram: nil, createdAt: Date()),
+                        neighborhood: "Tribeca", instagram: nil, createdAt: Date(), memberSinceYear: nil),
         DirectoryMember(id: UUID(), firstName: "Marcus", photoURL: nil, memberNumber: 15,
                         bio: "Chef. Always chasing the perfect stock.", interests: ["Food"],
                         occupation: nil, neighborhood: "Harlem", instagram: "marcus.cooks",
-                        createdAt: Date()),
+                        createdAt: Date(), memberSinceYear: nil),
     ]
 }
 #endif

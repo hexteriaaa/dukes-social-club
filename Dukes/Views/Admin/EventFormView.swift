@@ -21,6 +21,7 @@ struct EventFormView: View {
     @State private var startsAt: Date
     @State private var location: String
     @State private var dressCode: String
+    @State private var linkURL: String
 
     @State private var photoItem: PhotosPickerItem?
     @State private var pickedImageData: Data?
@@ -44,6 +45,7 @@ struct EventFormView: View {
         _startsAt = State(initialValue: event?.startsAt ?? Date().addingTimeInterval(60 * 60 * 24 * 7))
         _location = State(initialValue: event?.location ?? "")
         _dressCode = State(initialValue: event?.dressCode ?? "")
+        _linkURL = State(initialValue: event?.linkURL ?? "")
         _currentCoverURL = State(initialValue: event?.coverImageURL)
     }
 
@@ -70,6 +72,9 @@ struct EventFormView: View {
                         DukesTextField(title: "Location", text: $location, placeholder: "Optional", axis: .vertical)
                         DukesTextField(title: "Dress Code", text: $dressCode, placeholder: "e.g. Cocktail", autocap: .words)
                         DukesTextField(title: "Description", text: $description, placeholder: "About the event", axis: .vertical)
+                        DukesTextField(title: "Link", text: $linkURL,
+                                       placeholder: "Optional — tickets, venue, RSVP form",
+                                       keyboard: .URL, autocap: .never)
                     }
 
                     if let existing {
@@ -169,6 +174,17 @@ struct EventFormView: View {
         }
     }
 
+    /// "dukessocialclub.com" -> "https://dukessocialclub.com" (the column only
+    /// accepts http/https), and blank -> nil.
+    private func normalizedLink(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.lowercased().hasPrefix("http://") || trimmed.lowercased().hasPrefix("https://") {
+            return trimmed
+        }
+        return "https://" + trimmed
+    }
+
     private func makeInput(coverURL: String?) -> EventInput {
         EventInput(
             title: title.trimmingCharacters(in: .whitespaces),
@@ -176,7 +192,8 @@ struct EventFormView: View {
             startsAt: startsAt,
             location: nilIfBlank(location),
             dressCode: nilIfBlank(dressCode),
-            coverImageURL: coverURL
+            coverImageURL: coverURL,
+            linkURL: normalizedLink(linkURL)
         )
     }
 

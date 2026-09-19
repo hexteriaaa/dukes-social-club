@@ -15,6 +15,8 @@ struct Event: Identifiable, Codable, Hashable {
     var location: String?
     var dressCode: String?
     var coverImageURL: String?
+    /// Optional link the admin attaches (tickets, RSVP form, venue page).
+    var linkURL: String?
     var createdAt: Date
 
     enum CodingKeys: String, CodingKey {
@@ -25,7 +27,29 @@ struct Event: Identifiable, Codable, Hashable {
         case location
         case dressCode = "dress_code"
         case coverImageURL = "cover_image_url"
+        case linkURL = "link_url"
         case createdAt = "created_at"
+    }
+}
+
+extension Event {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        startsAt = try c.decodeIfPresent(Date.self, forKey: .startsAt) ?? Date()
+        location = try c.decodeIfPresent(String.self, forKey: .location)
+        dressCode = try c.decodeIfPresent(String.self, forKey: .dressCode)
+        coverImageURL = try c.decodeIfPresent(String.self, forKey: .coverImageURL)
+        linkURL = try c.decodeIfPresent(String.self, forKey: .linkURL)
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+    }
+
+    /// The link as a URL, when it's a usable web address.
+    var link: URL? {
+        guard let linkURL, !linkURL.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return URL(string: linkURL)
     }
 }
 
@@ -38,6 +62,7 @@ struct EventInput: Encodable {
     var location: String?
     var dressCode: String?
     var coverImageURL: String?
+    var linkURL: String?
 
     enum CodingKeys: String, CodingKey {
         case title
@@ -46,6 +71,55 @@ struct EventInput: Encodable {
         case location
         case dressCode = "dress_code"
         case coverImageURL = "cover_image_url"
+        case linkURL = "link_url"
+    }
+
+    // Every field is encoded, nils included, so clearing a field in the form
+    // actually clears it (the synthesised encoder would omit the key).
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(title, forKey: .title)
+        try c.encode(description, forKey: .description)
+        try c.encode(startsAt, forKey: .startsAt)
+        try c.encode(location, forKey: .location)
+        try c.encode(dressCode, forKey: .dressCode)
+        try c.encode(coverImageURL, forKey: .coverImageURL)
+        try c.encode(linkURL, forKey: .linkURL)
+    }
+}
+
+/// One member's answer for an event, from the `event_attendees` RPC (0013).
+struct EventAttendee: Identifiable, Codable, Hashable {
+    let profileId: UUID
+    var firstName: String
+    var photoURL: String?
+    var memberNumber: Int?
+    var status: String
+
+    var id: UUID { profileId }
+
+    enum CodingKeys: String, CodingKey {
+        case profileId = "profile_id"
+        case firstName = "first_name"
+        case photoURL = "photo_url"
+        case memberNumber = "member_number"
+        case status
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        profileId = try c.decode(UUID.self, forKey: .profileId)
+        firstName = try c.decodeIfPresent(String.self, forKey: .firstName) ?? ""
+        photoURL = try c.decodeIfPresent(String.self, forKey: .photoURL)
+        memberNumber = try c.decodeIfPresent(Int.self, forKey: .memberNumber)
+        status = try c.decodeIfPresent(String.self, forKey: .status) ?? ""
+    }
+
+    var rsvpStatus: RSVPStatus? { RSVPStatus(rawValue: status) }
+
+    var displayName: String {
+        let trimmed = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Dukes Member" : trimmed
     }
 }
 
@@ -143,6 +217,7 @@ extension Event {
         location: "The Carlyle, 35 E 76th St",
         dressCode: "Cocktail",
         coverImageURL: nil,
+        linkURL: nil,
         createdAt: Date()
     )
 }

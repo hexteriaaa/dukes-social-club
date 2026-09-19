@@ -255,6 +255,7 @@ struct HomeView: View {
 // MARK: - Cards
 
 private struct AnnouncementCard: View {
+    @Environment(\.openURL) private var openURL
     let announcement: Announcement
 
     var body: some View {
@@ -267,6 +268,21 @@ private struct AnnouncementCard: View {
                     Text(body)
                         .font(.dukesBody())
                         .foregroundStyle(DukesTheme.textSecondary)
+                }
+                if let link = announcement.link {
+                    Button {
+                        openURL(link)
+                    } label: {
+                        HStack(spacing: DukesTheme.Spacing.xs) {
+                            Image(systemName: "link")
+                            Text(link.host ?? "Open link")
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .font(.dukesCaption())
+                        .foregroundStyle(DukesTheme.accent)
+                    }
+                    .buttonStyle(.plain)
                 }
                 Text(announcement.createdAt.formatted(date: .abbreviated, time: .omitted))
                     .font(.dukesCaption())

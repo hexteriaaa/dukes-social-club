@@ -151,6 +151,7 @@ struct AnnouncementFormView: View {
 
     @State private var title: String
     @State private var bodyText: String
+    @State private var linkURL: String
     @State private var isSaving = false
     @State private var isDeleting = false
     @State private var showDeleteConfirm = false
@@ -164,6 +165,7 @@ struct AnnouncementFormView: View {
         self.onFinished = onFinished
         _title = State(initialValue: announcement?.title ?? "")
         _bodyText = State(initialValue: announcement?.body ?? "")
+        _linkURL = State(initialValue: announcement?.linkURL ?? "")
     }
 
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -184,6 +186,9 @@ struct AnnouncementFormView: View {
                                        placeholder: "e.g. Rooftop season opens Friday", autocap: .sentences)
                         DukesTextField(title: "Details", text: $bodyText,
                                        placeholder: "Optional — what members should know", axis: .vertical)
+                        DukesTextField(title: "Link", text: $linkURL,
+                                       placeholder: "Optional — tickets, article, form",
+                                       keyboard: .URL, autocap: .never)
                     }
 
                     if existing == nil {
@@ -251,12 +256,26 @@ struct AnnouncementFormView: View {
         .interactiveDismissDisabled(isSaving || isDeleting)
     }
 
+    /// "dukessocialclub.com" -> "https://dukessocialclub.com"; blank -> nil.
+    private func normalizedLink(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.lowercased().hasPrefix("http://") || trimmed.lowercased().hasPrefix("https://") {
+            return trimmed
+        }
+        return "https://" + trimmed
+    }
+
     private func save() async {
         guard isValid else { return }
         errorMessage = nil
         isSaving = true
         defer { isSaving = false }
-        let input = AnnouncementInput(title: trimmedTitle, body: trimmedBody.isEmpty ? nil : trimmedBody)
+        let input = AnnouncementInput(
+            title: trimmedTitle,
+            body: trimmedBody.isEmpty ? nil : trimmedBody,
+            linkURL: normalizedLink(linkURL)
+        )
         do {
             if let existing {
                 try await AnnouncementService.shared.update(id: existing.id, input)
