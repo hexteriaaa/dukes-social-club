@@ -33,6 +33,11 @@ final class SessionViewModel {
 
     private var authListenerTask: Task<Void, Never>?
 
+    /// When the profile was last fetched, so returning to the foreground only
+    /// re-checks it once a minute rather than on every app switch.
+    private var lastProfileLoad: Date?
+    private static let foregroundRefreshInterval: TimeInterval = 60
+
     init() {
         listenForAuthChanges()
     }
@@ -80,6 +85,21 @@ final class SessionViewModel {
         route = destination(for: profile)
     }
 
+    /// Called when the app returns to the foreground. Re-fetches the profile
+    /// (at most once a minute) so a membership that lapsed or was canceled in
+    /// the Stripe portal — or one that just activated — re-routes the member
+    /// without a cold launch.
+    func refreshOnForeground() async {
+        guard AuthService.shared.currentUserID != nil else { return }
+        // Launch and sign-in load the profile themselves.
+        guard route != .loading, route != .signedOut else { return }
+        if let lastProfileLoad,
+           Date().timeIntervalSince(lastProfileLoad) < Self.foregroundRefreshInterval {
+            return
+        }
+        await loadProfile()
+    }
+
     // MARK: Onboarding steps
 
     func acceptGuidelines() async throws {
@@ -90,17 +110,16 @@ final class SessionViewModel {
     // MARK: Private
 
     /// The destination for an approved member depends on onboarding progress:
-    /// accept guidelines, then activate membership, then the full app.
+    /// accept guidelines, then have membership access, then the full app.
     private func destination(for profile: Profile) -> Route {
         guard profile.isApproved else { return .pending }
         if !profile.hasAcceptedGuidelines { return .guidelines }
         // Admins and comped members (founding members who already paid the club
         // directly) skip the paywall permanently; trial members skip it until
-        // their trial runs out.
-        if profile.hasComplimentaryAccess { return .approved }
-        if profile.isOnTrial { return .approved }
-        if !profile.hasActiveMembership { return .payment }
-        return .approved
+        // their trial runs out; everyone else needs a subscription Stripe
+        // reports as active (or still retrying the card). The server enforces
+        // the same rule on every content read (0016).
+        return profile.hasMembershipAccess ? .approved : .payment
     }
 
     private func listenForAuthChanges() {
@@ -130,6 +149,7 @@ final class SessionViewModel {
             route = .signedOut
             return
         }
+        lastProfileLoad = Date()
         do {
             let profile = try await ProfileService.shared.fetchProfile(id: uid)
             self.profile = profile

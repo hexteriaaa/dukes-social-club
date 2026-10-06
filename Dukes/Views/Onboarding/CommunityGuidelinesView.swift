@@ -70,6 +70,7 @@ struct CommunityGuidelinesView: View {
                     .foregroundStyle(DukesTheme.textSecondary)
             }
             .disabled(isSigningOut)
+            DeleteAccountButton()
         }
         .padding(.horizontal, DukesTheme.Spacing.lg)
         .padding(.top, DukesTheme.Spacing.md)

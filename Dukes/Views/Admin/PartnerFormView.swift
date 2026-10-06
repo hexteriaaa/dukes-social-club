@@ -23,6 +23,7 @@ struct PartnerFormView: View {
     @State private var perk: String
     @State private var redemption: String
     @State private var address: String
+    @State private var linkURL: String
 
     @State private var photoItem: PhotosPickerItem?
     @State private var pickedImageData: Data?
@@ -42,6 +43,7 @@ struct PartnerFormView: View {
         _perk = State(initialValue: partner?.perkDescription ?? "")
         _redemption = State(initialValue: partner?.redemptionInstructions ?? "")
         _address = State(initialValue: partner?.address ?? "")
+        _linkURL = State(initialValue: partner?.linkURL ?? "")
         _currentImageURL = State(initialValue: partner?.imageURL)
     }
 
@@ -60,6 +62,9 @@ struct PartnerFormView: View {
                         DukesTextField(title: "How to Redeem", text: $redemption, placeholder: "How members claim it", axis: .vertical)
                         DukesTextField(title: "Description", text: $description, placeholder: "About the partner", axis: .vertical)
                         DukesTextField(title: "Address", text: $address, placeholder: "Optional", axis: .vertical)
+                        DukesTextField(title: "Link", text: $linkURL,
+                                       placeholder: "Optional — website, booking or menu",
+                                       keyboard: .URL, autocap: .never)
                     }
 
                     if let errorMessage {
@@ -138,9 +143,45 @@ struct PartnerFormView: View {
         }
     }
 
+    /// Spaces, which the column's check rejects, plus the invisible marks that
+    /// can ride along when a link is pasted.
+    private static let invalidLinkCharacters = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
+
+    /// "maisonclose.com/menu" -> "https://maisonclose.com/menu" (the column only
+    /// accepts http/https), and blank -> nil.
+    private func normalizedLink(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: Self.invalidLinkCharacters)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.lowercased().hasPrefix("http://") || trimmed.lowercased().hasPrefix("https://") {
+            return trimmed
+        }
+        return "https://" + trimmed
+    }
+
+    /// Why a link can't be saved, or nil if it can. Catches what the database
+    /// would refuse with a raw error (a space) and typos it would accept as a
+    /// dead link ("http//x.com" would become a link to a host called "http").
+    private func linkProblem(_ link: String?) -> String? {
+        guard let link else { return nil }
+        if link.rangeOfCharacter(from: Self.invalidLinkCharacters) != nil {
+            return "Links can't contain spaces. Check the link and try again."
+        }
+        guard let url = URL(string: link), url.user == nil,
+              let host = url.host, host.contains(".") else {
+            return "That link doesn't look right. Enter a web address like example.com/menu."
+        }
+        return nil
+    }
+
     private func save() async {
         guard isValid else { return }
         errorMessage = nil
+        // Checked before anything is uploaded, so a bad link can't strand an image.
+        let link = normalizedLink(linkURL)
+        if let problem = linkProblem(link) {
+            errorMessage = problem
+            return
+        }
         isSaving = true
         defer { isSaving = false }
         do {
@@ -155,7 +196,8 @@ struct PartnerFormView: View {
                 perkDescription: nilIfBlank(perk),
                 redemptionInstructions: nilIfBlank(redemption),
                 imageURL: imageURL,
-                address: nilIfBlank(address)
+                address: nilIfBlank(address),
+                linkURL: link
             )
             if let existing {
                 try await PartnerService.shared.updatePartner(id: existing.id, input)

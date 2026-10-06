@@ -46,6 +46,13 @@ struct AuthView: View {
                         isSecure: true
                     )
                     .focused($focus, equals: .password)
+
+                    if vm.mode == .signUp {
+                        Text("Dukes Social Club is for members 21 and over.")
+                            .font(.dukesCaption())
+                            .foregroundStyle(DukesTheme.textTertiary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
 
                 if let error = vm.errorMessage {

@@ -71,6 +71,9 @@ struct PendingApprovalView: View {
                         .foregroundStyle(DukesTheme.textSecondary)
                 }
                 .disabled(isSigningOut)
+
+                // Pending and rejected applicants can delete their account too.
+                DeleteAccountButton()
             }
         }
         .padding(.horizontal, DukesTheme.Spacing.lg)

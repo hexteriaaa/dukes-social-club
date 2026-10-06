@@ -2,7 +2,8 @@
 //  PartnerDetailView.swift
 //  Dukes
 //
-//  A single partner: image, description, the member perk, and how to redeem.
+//  A single partner: image, description, the member perk and the partner's
+//  link, and how to redeem.
 //
 
 import SwiftUI
@@ -35,7 +36,8 @@ struct PartnerDetailView: View {
                     }
                 }
 
-                // Member perk — highlighted with the gold accent.
+                // Member perk — highlighted with the gold accent — with the
+                // partner's link directly under it.
                 if let perk = partner.perkDescription, !perk.isEmpty {
                     VStack(alignment: .leading, spacing: DukesTheme.Spacing.sm) {
                         Text("Member Perk").sectionHeaderStyle()
@@ -50,7 +52,12 @@ struct PartnerDetailView: View {
                                 RoundedRectangle(cornerRadius: DukesTheme.Radius.card, style: .continuous)
                                     .strokeBorder(DukesTheme.gold.opacity(0.4), lineWidth: 1)
                             )
+                        if let link = partner.link {
+                            linkRow(link)
+                        }
                     }
+                } else if let link = partner.link {
+                    linkRow(link)
                 }
 
                 if let redeem = partner.redemptionInstructions, !redeem.isEmpty {
@@ -85,6 +92,40 @@ struct PartnerDetailView: View {
                 .font(.dukesCaption())
                 .foregroundStyle(DukesTheme.textSecondary)
         }
+    }
+
+    /// The partner's own link (website, booking, menu) as a full-width row,
+    /// opened in the browser.
+    private func linkRow(_ link: URL) -> some View {
+        Link(destination: link) {
+            HStack(spacing: DukesTheme.Spacing.sm) {
+                Image(systemName: "link")
+                Text(linkTitle(link))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: DukesTheme.Spacing.sm)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .font(.dukesBody())
+            .foregroundStyle(DukesTheme.accent)
+            .padding(.vertical, 12)
+            .padding(.horizontal, DukesTheme.Spacing.md)
+            .background(DukesTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DukesTheme.Radius.control, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: DukesTheme.Radius.control, style: .continuous)
+                    .strokeBorder(DukesTheme.border, lineWidth: 1)
+            )
+        }
+        .accessibilityLabel(linkTitle(link))
+    }
+
+    /// "https://www.maisonclose.com/menu" -> "maisonclose.com"; no host -> "Open link".
+    private func linkTitle(_ link: URL) -> String {
+        var host = link.host?.lowercased() ?? ""
+        if host.hasPrefix("www.") { host.removeFirst(4) }
+        return host.isEmpty ? "Open link" : host
     }
 
     @ViewBuilder

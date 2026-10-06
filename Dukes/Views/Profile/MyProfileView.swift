@@ -12,9 +12,6 @@ struct MyProfileView: View {
     @Environment(\.openURL) private var openURL
     @State private var isEditing = false
     @State private var isSigningOut = false
-    @State private var showDeleteConfirm = false
-    @State private var isDeleting = false
-    @State private var deleteError: String?
     @State private var isLoadingPortal = false
     @State private var portalError: String?
     @State private var showGuidelines = false
@@ -46,6 +43,8 @@ struct MyProfileView: View {
                     EditProfileView(profile: profile)
                 }
             }
+            // For the membership terms line (cached for the session).
+            .task { await MembershipPriceService.shared.load() }
         }
     }
 
@@ -202,6 +201,14 @@ struct MyProfileView: View {
                     membershipStatusPill(profile)
                 }
 
+                if profile.hasComplimentaryAccess && profile.isBeingBilled {
+                    // Comping doesn't cancel an existing Stripe subscription.
+                    Text("You’re a complimentary member but still have a paid subscription. Cancel it in Manage Membership to stop being charged.")
+                        .font(.dukesCaption())
+                        .foregroundStyle(DukesTheme.gold)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 if showsPortalButton(profile) {
                     Button {
                         Task { await openPortal() }
@@ -233,38 +240,41 @@ struct MyProfileView: View {
         }
     }
 
-    /// The line under "Dukes Membership": what this member actually pays.
+    /// The line under "Dukes Membership": what this member actually pays. The
+    /// amount comes from Stripe; until it loads the line simply omits it.
     private func membershipTerms(_ profile: Profile) -> String {
         if profile.isAdmin { return "Complimentary — admin" }
         if profile.membershipComped { return "Complimentary — founding member" }
-        if let days = profile.trialDaysRemaining {
-            return days == 0 ? "Free trial — ends today, then $15 / month"
-                             : "Free trial — \(days) day\(days == 1 ? "" : "s") left, then $15 / month"
+        let price = MembershipPriceService.shared.price?.longText
+        // Someone already paying is billed now, even if a trial was also granted.
+        if !profile.hasPaidSubscription, let days = profile.trialDaysRemaining {
+            let trial = days == 0 ? "Free trial — ends today"
+                                  : "Free trial — \(days) day\(days == 1 ? "" : "s") left"
+            return price.map { "\(trial), then \($0)" } ?? trial
         }
-        return "$15 / month"
+        return price ?? "Paid membership"
     }
 
-    /// The Stripe customer portal only exists for members with a subscription;
-    /// comped members and members still inside a trial have none yet.
+    /// Anyone with a Stripe subscription that could still bill them gets the
+    /// portal — including comped members, who may need to cancel an old one.
     private func showsPortalButton(_ profile: Profile) -> Bool {
-        guard !profile.hasComplimentaryAccess else { return false }
-        return profile.subscriptionStatus != nil || profile.hasActiveMembership
+        profile.hasLiveSubscription
     }
 
     @ViewBuilder
     private func membershipStatusPill(_ profile: Profile) -> some View {
         let info: (label: String, color: Color) = {
             if profile.hasComplimentaryAccess { return ("Complimentary", DukesTheme.gold) }
-            if let days = profile.trialDaysRemaining {
+            if !profile.hasPaidSubscription, let days = profile.trialDaysRemaining {
                 return (days == 0 ? "Trial ends today" : "Trial · \(days)d left", DukesTheme.gold)
             }
             switch profile.subscriptionStatus {
             case "active", "trialing": return ("Active", Color(hex: 0x6FBF8B))
             case "past_due", "unpaid": return ("Payment due", DukesTheme.error)
+            case "incomplete": return ("Pending", DukesTheme.textTertiary)
+            case "paused": return ("Paused", DukesTheme.textTertiary)
             case "canceled": return ("Canceled", DukesTheme.textTertiary)
-            default: return profile.hasActiveMembership
-                ? ("Active", Color(hex: 0x6FBF8B))
-                : ("Inactive", DukesTheme.textTertiary)
+            default: return ("Inactive", DukesTheme.textTertiary)
             }
         }()
         Text(info.label)
@@ -293,50 +303,12 @@ struct MyProfileView: View {
             Divider().overlay(DukesTheme.hairline)
                 .padding(.vertical, DukesTheme.Spacing.sm)
 
-            if let deleteError {
-                Text(deleteError)
-                    .font(.dukesCaption())
-                    .foregroundStyle(DukesTheme.error)
-            }
-
-            Button {
-                showDeleteConfirm = true
-            } label: {
-                Text(isDeleting ? "Deleting…" : "Delete Account")
-                    .font(.dukesCaption())
-                    .foregroundStyle(DukesTheme.textTertiary)
-            }
-            .disabled(isDeleting)
+            DeleteAccountButton()
 
             Text("Permanently deletes your membership and all associated data.")
                 .font(.system(size: 11))
                 .foregroundStyle(DukesTheme.textTertiary)
                 .multilineTextAlignment(.center)
-        }
-        .confirmationDialog(
-            "Delete your account?",
-            isPresented: $showDeleteConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("Delete Account", role: .destructive) {
-                Task { await deleteAccount() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This permanently deletes your membership, profile, and data. This can't be undone.")
-        }
-    }
-
-    private func deleteAccount() async {
-        deleteError = nil
-        isDeleting = true
-        defer { isDeleting = false }
-        do {
-            try await AccountService.shared.deleteAccount()
-            // The account is gone; clear the local session (routes to sign-in).
-            try? await session.signOut()
-        } catch {
-            deleteError = friendlyMessage(for: error)
         }
     }
 

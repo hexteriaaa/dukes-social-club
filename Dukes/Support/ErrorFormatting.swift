@@ -29,7 +29,24 @@ func friendlyMessage(for error: Error) -> String {
         // blocked you, since this screen loaded. Never show raw Postgres text.
         return "That's no longer available. Pull down to refresh."
     }
+    if let functionsError = error as? FunctionsError {
+        // Our Edge Functions answer expected failures with
+        // {"error": "<one member-presentable sentence>"}. Anything else (a
+        // relay error, the gateway's own JSON) gets a generic line rather than
+        // "Edge Function returned a non-2xx status code: 500".
+        if case let .httpError(_, data) = functionsError,
+           let body = try? JSONDecoder().decode(EdgeFunctionErrorBody.self, from: data),
+           !body.error.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return body.error
+        }
+        return "Something went wrong. Please try again."
+    }
     return error.localizedDescription
+}
+
+/// The error body every Dukes Edge Function returns on an expected failure.
+private struct EdgeFunctionErrorBody: Decodable {
+    let error: String
 }
 
 /// True when a request was cancelled because its view went away (switching

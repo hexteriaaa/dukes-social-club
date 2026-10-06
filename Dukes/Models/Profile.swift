@@ -26,9 +26,12 @@ struct Profile: Identifiable, Codable, Hashable {
     var createdAt: Date
     /// Set once the member accepts the community guidelines (onboarding gate).
     var acceptedGuidelinesAt: Date?
-    /// Set once the member's membership is active (placeholder until Stripe).
+    /// LEGACY: still written by the Stripe webhook so build 8 (which routed on
+    /// it) keeps working, but nothing in this build gates on it any more.
+    /// Access comes from `hasMembershipAccess` (0016).
     var membershipActivatedAt: Date?
-    /// Stripe subscription state (active, trialing, past_due, canceled…).
+    /// Status of the member's current Stripe subscription (active, trialing,
+    /// past_due, incomplete, unpaid, paused, canceled, incomplete_expired).
     var subscriptionStatus: String?
     /// Permanent complimentary membership — never sees the payment gate (0009).
     var membershipComped: Bool
@@ -63,7 +66,6 @@ struct Profile: Identifiable, Codable, Hashable {
 
     var isApproved: Bool { status == "approved" }
     var hasAcceptedGuidelines: Bool { acceptedGuidelinesAt != nil }
-    var hasActiveMembership: Bool { membershipActivatedAt != nil }
 
     /// Admins and comped members never pay.
     var hasComplimentaryAccess: Bool { isAdmin || membershipComped }
@@ -72,6 +74,56 @@ struct Profile: Identifiable, Codable, Hashable {
     var isOnTrial: Bool {
         guard let trialEndsAt else { return false }
         return trialEndsAt > Date()
+    }
+
+    // MARK: Membership access
+    //
+    // Mirrors the server's access rule exactly — has_active_membership() in
+    // 0016 and the create-subscription / stripe-webhook Edge Functions. Change
+    // all of them together. (Approval and accepted guidelines are checked
+    // separately, by SessionViewModel's routing.)
+
+    /// Stripe statuses that grant access. past_due is deliberately included:
+    /// it means Stripe is still retrying the card (dunning). Access ends when
+    /// Stripe finally moves the subscription to canceled or unpaid.
+    static let accessSubscriptionStatuses: Set<String> = ["active", "trialing", "past_due"]
+
+    /// Stripe statuses where the subscription still exists and could charge the
+    /// card: the access statuses, a first payment still pending (incomplete),
+    /// and open-but-no-access (unpaid, paused).
+    static let liveSubscriptionStatuses: Set<String> =
+        accessSubscriptionStatuses.union(["incomplete", "unpaid", "paused"])
+
+    /// Stripe statuses where a real recurring charge exists: the live statuses
+    /// minus incomplete, an unfinished first payment that charged nothing and
+    /// simply expires (Stripe makes it incomplete_expired within ~23 hours).
+    static let billedSubscriptionStatuses: Set<String> =
+        accessSubscriptionStatuses.union(["unpaid", "paused"])
+
+    /// Paying through Stripe right now (including card retries).
+    var hasPaidSubscription: Bool {
+        guard let subscriptionStatus else { return false }
+        return Self.accessSubscriptionStatuses.contains(subscriptionStatus)
+    }
+
+    /// May use the club: admin, complimentary, inside a free trial, or paying.
+    var hasMembershipAccess: Bool {
+        isAdmin || membershipComped || isOnTrial || hasPaidSubscription
+    }
+
+    /// Has a Stripe subscription that could still bill them, so they need a
+    /// way to manage or cancel it (even if they're complimentary now).
+    var hasLiveSubscription: Bool {
+        guard let subscriptionStatus else { return false }
+        return Self.liveSubscriptionStatuses.contains(subscriptionStatus)
+    }
+
+    /// Has a recurring Stripe charge that keeps billing them until it's
+    /// canceled — what the "complimentary but still paying" warnings mean.
+    /// The portal button uses `hasLiveSubscription` instead.
+    var isBeingBilled: Bool {
+        guard let subscriptionStatus else { return false }
+        return Self.billedSubscriptionStatuses.contains(subscriptionStatus)
     }
 
     /// Whole days left in the trial (0 when it ends today), nil when not on one.
@@ -114,6 +166,7 @@ extension Profile {
         showInstagram = try c.decodeIfPresent(Bool.self, forKey: .showInstagram) ?? false
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         acceptedGuidelinesAt = try c.decodeIfPresent(Date.self, forKey: .acceptedGuidelinesAt)
+        // Legacy (see the property) — still decoded, never gated on.
         membershipActivatedAt = try c.decodeIfPresent(Date.self, forKey: .membershipActivatedAt)
         subscriptionStatus = try c.decodeIfPresent(String.self, forKey: .subscriptionStatus)
         // Added by migration 0009 — absent on databases that predate it.

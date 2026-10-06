@@ -9,6 +9,7 @@ import SwiftUI
 
 struct AdminRequestsView: View {
     @State private var vm = AdminViewModel()
+    private let priceService = MembershipPriceService.shared
 
     var body: some View {
         ScrollView {
@@ -39,6 +40,7 @@ struct AdminRequestsView: View {
                         ForEach(vm.pending) { applicant in
                             PendingRequestCard(
                                 applicant: applicant,
+                                price: priceService.price,
                                 isProcessing: vm.processing.contains(applicant.id),
                                 onApprove: { comped, trialDays in
                                     Task { await vm.approve(applicant, comped: comped, trialDays: trialDays) }
@@ -59,11 +61,15 @@ struct AdminRequestsView: View {
         .toolbarBackground(DukesTheme.background, for: .navigationBar)
         .refreshable { await vm.load() }
         .task { await vm.load() }
+        // For the "pays …" label (cached for the session).
+        .task { await priceService.load() }
     }
 }
 
 private struct PendingRequestCard: View {
     let applicant: PendingApplicant
+    /// The Stripe price, once loaded; the menu falls back to plain wording.
+    let price: MembershipPrice?
     let isProcessing: Bool
     let onApprove: (_ comped: Bool, _ trialDays: Int?) -> Void
     let onDeny: () -> Void
@@ -120,7 +126,10 @@ private struct PendingRequestCard: View {
                             Button {
                                 onApprove(false, nil)
                             } label: {
-                                Label("Approve — pays $15/month", systemImage: "creditcard")
+                                Label(
+                                    price.map { "Approve — pays \($0.shortText)" } ?? "Approve — paid membership",
+                                    systemImage: "creditcard"
+                                )
                             }
                             Button {
                                 onApprove(true, nil)

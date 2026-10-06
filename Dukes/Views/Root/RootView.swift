@@ -4,12 +4,15 @@
 //
 //  Top-level router. Switches between the launch splash, the auth screen,
 //  the pending-approval gate, and the full app based on session state.
+//  Also re-checks the member's profile when the app returns to the foreground,
+//  so membership changes made elsewhere (the Stripe portal, an admin) apply.
 //
 
 import SwiftUI
 
 struct RootView: View {
     @Environment(SessionViewModel.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -35,6 +38,10 @@ struct RootView: View {
         .tint(DukesTheme.accent)
         .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.25), value: session.route)
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await session.refreshOnForeground() }
+        }
     }
 }
 
