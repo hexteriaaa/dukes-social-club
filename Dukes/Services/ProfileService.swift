@@ -38,6 +38,24 @@ final class ProfileService {
             .value
     }
 
+    /// Turn one push notification preference on or off and return the
+    /// updated row. Members may write only these `notify_*` columns of their
+    /// own row besides the profile fields (0018).
+    func updateNotificationPreference(
+        _ preference: NotificationPreference,
+        isOn: Bool,
+        id: UUID
+    ) async throws -> Profile {
+        try await client
+            .from("profiles")
+            .update([preference.column: isOn])
+            .eq("id", value: id)
+            .select()
+            .single()
+            .execute()
+            .value
+    }
+
     /// The member directory.
     ///
     /// Goes through the `directory_members()` RPC (migration 0007) rather than

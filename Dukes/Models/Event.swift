@@ -22,6 +22,9 @@ struct Event: Identifiable, Codable, Hashable {
     /// true = every approved member sees who's coming; false = admins only (0014).
     var rsvpListPublic: Bool
     var createdAt: Date
+    /// Maximum number of members Going; nil = unlimited (0018). Past the
+    /// limit, the server puts new RSVPs on a waitlist.
+    var capacity: Int?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -35,6 +38,7 @@ struct Event: Identifiable, Codable, Hashable {
         case linkURL = "link_url"
         case rsvpListPublic = "rsvp_list_public"
         case createdAt = "created_at"
+        case capacity
     }
 }
 
@@ -52,6 +56,7 @@ extension Event {
         linkURL = try c.decodeIfPresent(String.self, forKey: .linkURL)
         rsvpListPublic = try c.decodeIfPresent(Bool.self, forKey: .rsvpListPublic) ?? true
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        capacity = try c.decodeIfPresent(Int.self, forKey: .capacity)
     }
 
     /// "Saturday, 17 October 2026 at 2:00 PM – 5:00 PM", collapsing the date
@@ -91,6 +96,8 @@ struct EventInput: Encodable {
     var coverImageURL: String?
     var linkURL: String?
     var rsvpListPublic: Bool
+    /// nil = unlimited spots.
+    var capacity: Int?
 
     enum CodingKeys: String, CodingKey {
         case title
@@ -102,6 +109,7 @@ struct EventInput: Encodable {
         case coverImageURL = "cover_image_url"
         case linkURL = "link_url"
         case rsvpListPublic = "rsvp_list_public"
+        case capacity
     }
 
     // Every field is encoded, nils included, so clearing a field in the form
@@ -117,6 +125,7 @@ struct EventInput: Encodable {
         try c.encode(coverImageURL, forKey: .coverImageURL)
         try c.encode(linkURL, forKey: .linkURL)
         try c.encode(rsvpListPublic, forKey: .rsvpListPublic)
+        try c.encode(capacity, forKey: .capacity)
     }
 }
 
@@ -172,14 +181,27 @@ enum RSVPStatus: String, Codable, CaseIterable, Identifiable {
     case going
     case maybe
     case notGoing = "not_going"
+    /// The waitlist (0018): a Going request on a full event lands here, and
+    /// moves up to Going automatically when a spot opens. It is never an RSVP
+    /// button; EventService sends it on the wire to mean "Going, or the
+    /// waitlist if full" (a literal 'going' is build 9's request).
+    case waitlist
 
     var id: String { rawValue }
+
+    /// The answers a member can choose, in button order. (Not `allCases`:
+    /// the waitlist is the server's decision, not a choice.)
+    static let memberChoices: [RSVPStatus] = [.going, .maybe, .notGoing]
+
+    /// The order of the Who's Coming groups, matching `event_attendees`.
+    static let listOrder: [RSVPStatus] = [.going, .waitlist, .maybe, .notGoing]
 
     var label: String {
         switch self {
         case .going: return "Going"
         case .maybe: return "Maybe"
         case .notGoing: return "Can't Go"
+        case .waitlist: return "Waitlist"
         }
     }
 
@@ -188,7 +210,88 @@ enum RSVPStatus: String, Codable, CaseIterable, Identifiable {
         case .going: return "checkmark.circle.fill"
         case .maybe: return "questionmark.circle.fill"
         case .notGoing: return "xmark.circle.fill"
+        case .waitlist: return "hourglass.circle.fill"
         }
+    }
+}
+
+/// Spots and the caller's own place for one event, from the
+/// `event_rsvp_summary(target_event)` RPC (0018). It only reveals counts and
+/// the caller's own position, so it works on admin-only attendee lists too.
+struct EventRSVPSummary: Decodable, Hashable {
+    /// nil = unlimited.
+    var capacity: Int?
+    var goingCount: Int
+    var waitlistCount: Int
+    /// The caller's resolved answer ("waitlist" after a Going on a full event).
+    var myStatus: String?
+    /// 1-based; nil unless the caller is on the waitlist.
+    var myWaitlistPosition: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case capacity
+        case goingCount = "going_count"
+        case waitlistCount = "waitlist_count"
+        case myStatus = "my_status"
+        case myWaitlistPosition = "my_waitlist_position"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        capacity = try c.decodeIfPresent(Int.self, forKey: .capacity)
+        goingCount = try c.decodeIfPresent(Int.self, forKey: .goingCount) ?? 0
+        waitlistCount = try c.decodeIfPresent(Int.self, forKey: .waitlistCount) ?? 0
+        myStatus = try c.decodeIfPresent(String.self, forKey: .myStatus)
+        myWaitlistPosition = try c.decodeIfPresent(Int.self, forKey: .myWaitlistPosition)
+    }
+
+    var myRSVPStatus: RSVPStatus? { myStatus.flatMap { RSVPStatus(rawValue: $0) } }
+
+    /// nil when the event has no limit.
+    var spotsLeft: Int? { capacity.map { max(0, $0 - goingCount) } }
+
+    var isFull: Bool { spotsLeft == 0 }
+
+    /// "8 of 40 spots left" / "Full · waitlist open"; nil when unlimited.
+    var capacityText: String? {
+        guard let capacity, let spotsLeft else { return nil }
+        if spotsLeft == 0 { return "Full · waitlist open" }
+        return "\(spotsLeft) of \(capacity) spots left"
+    }
+}
+
+/// Going count against the limit for one event, from `event_spot_counts()`
+/// (0018), for the badges on the Events list.
+struct EventSpotCount: Decodable, Hashable {
+    let eventId: UUID
+    var capacity: Int?
+    var goingCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case eventId = "event_id"
+        case capacity
+        case goingCount = "going_count"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        eventId = try c.decode(UUID.self, forKey: .eventId)
+        capacity = try c.decodeIfPresent(Int.self, forKey: .capacity)
+        goingCount = try c.decodeIfPresent(Int.self, forKey: .goingCount) ?? 0
+    }
+
+    var isFull: Bool {
+        guard let capacity else { return false }
+        return goingCount >= capacity
+    }
+
+    /// "Full", or "3 spots left" once 10 or fewer remain; nil otherwise.
+    var badgeText: String? {
+        guard let capacity else { return nil }
+        let left = max(0, capacity - goingCount)
+        if left == 0 { return "Full" }
+        guard left <= 10 else { return nil }
+        return left == 1 ? "1 spot left" : "\(left) spots left"
     }
 }
 

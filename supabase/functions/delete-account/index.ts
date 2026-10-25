@@ -3,6 +3,8 @@
 // Permanently deletes the calling member's account (Apple Guideline 5.1.1(v)).
 // Replaces the delete_my_account() RPC, which could not stop Stripe billing.
 // Order matters, and each step must succeed before the next runs:
+//   0. Refuse when the caller is the club's only admin, so the club always
+//      keeps someone who can approve members (nothing has changed yet).
 //   1. Cancel every live Stripe subscription of the member's customer, so a
 //      deleted member is never charged again. The Stripe customer itself is
 //      kept: its invoices are retained for tax, as the privacy policy says.
@@ -12,9 +14,10 @@
 //      member owns.
 //
 // POST only. 200 {"deleted":true}.
-// Errors: {"error":"<member-presentable sentence>"}: 401; 405; 502 when Stripe
-// billing could not be cancelled; 500 otherwise. On any error the account is
-// NOT deleted and the member can simply try again.
+// Errors: {"error":"<member-presentable sentence>"}: 401; 405; 409 when the
+// caller is the only admin; 502 when Stripe billing could not be cancelled;
+// 500 otherwise. On any error the account is NOT deleted and the member can
+// simply try again.
 //
 // Deploy with "Verify JWT" = ON.
 // Required secrets: STRIPE_SECRET_KEY.
@@ -43,6 +46,8 @@ const BILLING_ERROR =
   'We couldn’t cancel your membership billing, so your account was not deleted. Please try again.'
 const STORAGE_ERROR = 'We couldn’t delete your photos, so your account was not deleted. Please try again.'
 const GENERIC_ERROR = 'Something went wrong, so your account was not deleted. Please try again.'
+const SOLE_ADMIN_ERROR =
+  'You’re the club’s only admin. Make someone else an admin before deleting your account.'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -148,16 +153,31 @@ Deno.serve(async (req) => {
 
     const { data: profile, error: profileError } = await admin
       .from('profiles')
-      .select('stripe_customer_id')
+      .select('stripe_customer_id, is_admin')
       .eq('id', user.id)
       .maybeSingle()
     if (profileError) {
       console.error('delete-account: profile read failed', user.id, profileError)
       return json({ error: GENERIC_ERROR }, 500)
     }
-    const customerId = (profile as { stripe_customer_id: string | null } | null)?.stripe_customer_id ?? null
+    const caller = profile as { stripe_customer_id: string | null; is_admin: boolean | null } | null
+    const customerId = caller?.stripe_customer_id ?? null
 
-    // (b) Stop all billing first. The Stripe customer is deliberately kept.
+    // (b) The club must keep an admin: its only admin can't delete their account.
+    if (caller?.is_admin === true) {
+      const { count: otherAdmins, error: countError } = await admin
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+        .eq('is_admin', true)
+        .neq('id', user.id)
+      if (countError) {
+        console.error('delete-account: counting admins failed', user.id, countError)
+        return json({ error: GENERIC_ERROR }, 500)
+      }
+      if (!otherAdmins) return json({ error: SOLE_ADMIN_ERROR }, 409)
+    }
+
+    // (c) Stop all billing first. The Stripe customer is deliberately kept.
     if (customerId) {
       try {
         const subscriptions = await listAllSubscriptions(customerId)
@@ -170,7 +190,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    // (c) The member's own files.
+    // (d) The member's own files.
     try {
       await removeMemberFiles(user.id)
     } catch (e) {
@@ -178,7 +198,7 @@ Deno.serve(async (req) => {
       return json({ error: STORAGE_ERROR }, 500)
     }
 
-    // (d) Delete the auth user; the profile and every owned row cascade.
+    // (e) Delete the auth user; the profile and every owned row cascade.
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id)
     if (deleteError) {
       console.error('delete-account: deleting the auth user failed', user.id, deleteError)

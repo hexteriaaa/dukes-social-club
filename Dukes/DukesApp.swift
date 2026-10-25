@@ -10,6 +10,9 @@ import StripePaymentSheet
 
 @main
 struct DukesApp: App {
+    /// Push notification callbacks (device token, foreground banners, taps).
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     /// The single source of auth + routing state, created once for the app's lifetime.
     @State private var session = SessionViewModel()
 
@@ -22,6 +25,7 @@ struct DukesApp: App {
         WindowGroup {
             RootView()
                 .environment(session)
+                .environment(appDelegate.notificationRouter)
         }
     }
 }

@@ -2,7 +2,8 @@
 //  AuthView.swift
 //  Dukes
 //
-//  Email + password sign in / sign up.
+//  Email + password sign in / sign up, and Forgot password (a 6-digit code
+//  by email) from sign-in.
 //
 
 import SwiftUI
@@ -10,6 +11,7 @@ import SwiftUI
 struct AuthView: View {
     @Environment(SessionViewModel.self) private var session
     @State private var vm = AuthViewModel()
+    @State private var showForgotPassword = false
     @FocusState private var focus: Field?
 
     private enum Field { case firstName, email, password }
@@ -46,6 +48,18 @@ struct AuthView: View {
                         isSecure: true
                     )
                     .focused($focus, equals: .password)
+
+                    if vm.mode == .signIn {
+                        Button {
+                            focus = nil
+                            showForgotPassword = true
+                        } label: {
+                            Text("Forgot password?")
+                                .font(.dukesCaption())
+                                .foregroundStyle(DukesTheme.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
 
                     if vm.mode == .signUp {
                         Text("Dukes Social Club is for members 21 and over.")
@@ -106,6 +120,14 @@ struct AuthView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .dukesBackground()
         .animation(.easeInOut(duration: 0.2), value: vm.mode)
+        .sheet(isPresented: $showForgotPassword, onDismiss: {
+            // Closed after the code was accepted but before a new password
+            // was saved: sign that half-finished session out again.
+            Task { await session.cancelPasswordReset() }
+        }) {
+            ForgotPasswordView(email: vm.email)
+                .environment(session)
+        }
     }
 
     private var header: some View {

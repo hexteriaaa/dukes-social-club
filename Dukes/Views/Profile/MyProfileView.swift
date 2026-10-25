@@ -2,7 +2,9 @@
 //  MyProfileView.swift
 //  Dukes
 //
-//  Shows the signed-in member's profile with an entry point to edit it.
+//  Shows the signed-in member's profile with an entry point to edit it,
+//  their membership terms, notification settings, and (admins) the Admin
+//  Panel.
 //
 
 import SwiftUI
@@ -10,6 +12,9 @@ import SwiftUI
 struct MyProfileView: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(\.openURL) private var openURL
+    /// Admin screens pushed on this sheet. HomeView sets it to open the
+    /// Admin Panel from a tapped admin notification.
+    @Binding var adminPath: [AdminDestination]
     @State private var isEditing = false
     @State private var isSigningOut = false
     @State private var isLoadingPortal = false
@@ -18,7 +23,7 @@ struct MyProfileView: View {
     @State private var showPrivacy = false
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $adminPath) {
             Group {
                 if let profile = session.profile {
                     content(profile)
@@ -42,6 +47,9 @@ struct MyProfileView: View {
                 if let profile = session.profile {
                     EditProfileView(profile: profile)
                 }
+            }
+            .navigationDestination(for: AdminDestination.self) { destination in
+                destination.view
             }
             // For the membership terms line (cached for the session).
             .task { await MembershipPriceService.shared.load() }
@@ -95,6 +103,8 @@ struct MyProfileView: View {
                 }
 
                 membershipSection(profile)
+
+                NotificationSettingsCard(profile: profile)
 
                 aboutSection
 
@@ -247,9 +257,9 @@ struct MyProfileView: View {
         if profile.membershipComped { return "Complimentary — founding member" }
         let price = MembershipPriceService.shared.price?.longText
         // Someone already paying is billed now, even if a trial was also granted.
-        if !profile.hasPaidSubscription, let days = profile.trialDaysRemaining {
-            let trial = days == 0 ? "Free trial — ends today"
-                                  : "Free trial — \(days) day\(days == 1 ? "" : "s") left"
+        if !profile.hasPaidSubscription, profile.isOnTrial, let trialEndsAt = profile.trialEndsAt {
+            // "Free trial until Jan 1, then $15 / month" (a New York date).
+            let trial = "Free trial until \(ClubTime.shortDate(trialEndsAt))"
             return price.map { "\(trial), then \($0)" } ?? trial
         }
         return price ?? "Paid membership"
@@ -268,8 +278,13 @@ struct MyProfileView: View {
             if !profile.hasPaidSubscription, let days = profile.trialDaysRemaining {
                 return (days == 0 ? "Trial ends today" : "Trial · \(days)d left", DukesTheme.gold)
             }
+            // Canceled in the Stripe portal but paid up until then.
+            if let cancelsOn = profile.pendingCancellationDate,
+               profile.subscriptionStatus == "active" || profile.subscriptionStatus == "trialing" {
+                return ("Active · cancels \(ClubTime.shortDate(cancelsOn))", DukesTheme.gold)
+            }
             switch profile.subscriptionStatus {
-            case "active", "trialing": return ("Active", Color(hex: 0x6FBF8B))
+            case "active", "trialing": return ("Active", DukesTheme.success)
             case "past_due", "unpaid": return ("Payment due", DukesTheme.error)
             case "incomplete": return ("Pending", DukesTheme.textTertiary)
             case "paused": return ("Paused", DukesTheme.textTertiary)
@@ -319,9 +334,7 @@ struct MyProfileView: View {
             VStack(alignment: .leading, spacing: DukesTheme.Spacing.md) {
                 Text("Admin").sectionHeaderStyle()
 
-                NavigationLink {
-                    AdminHubView()
-                } label: {
+                NavigationLink(value: AdminDestination.hub) {
                     HStack(spacing: DukesTheme.Spacing.sm) {
                         Image(systemName: "slider.horizontal.3")
                         Text("Admin Panel")
@@ -393,15 +406,24 @@ struct FlowChips: View {
 }
 
 #if DEBUG
+/// Holds the admin path a preview's MyProfileView navigates with.
+private struct MyProfilePreview: View {
+    let profile: Profile
+    @State private var adminPath: [AdminDestination] = []
+
+    var body: some View {
+        MyProfileView(adminPath: $adminPath)
+            .environment(SessionViewModel(previewRoute: .approved, profile: profile))
+    }
+}
+
 #Preview("Member") {
-    MyProfileView()
-        .environment(SessionViewModel(previewRoute: .approved, profile: .preview))
+    MyProfilePreview(profile: .preview)
 }
 
 #Preview("Admin") {
     var admin = Profile.preview
     admin.isAdmin = true
-    return MyProfileView()
-        .environment(SessionViewModel(previewRoute: .approved, profile: admin))
+    return MyProfilePreview(profile: admin)
 }
 #endif

@@ -2,8 +2,9 @@
 //  EventFormView.swift
 //  Dukes
 //
-//  Admin form to create or edit an event (with cover image), and — in edit
-//  mode — manage its past-event photos and delete it.
+//  Admin form to create or edit an event (with cover image and an optional
+//  limit on spots), and — in edit mode — manage its past-event photos and
+//  delete it.
 //
 
 import SwiftUI
@@ -25,6 +26,8 @@ struct EventFormView: View {
     @State private var dressCode: String
     @State private var linkURL: String
     @State private var rsvpListPublic: Bool
+    @State private var limitsSpots: Bool
+    @State private var capacityText: String
 
     @State private var photoItem: PhotosPickerItem?
     @State private var pickedImageData: Data?
@@ -53,10 +56,27 @@ struct EventFormView: View {
         _dressCode = State(initialValue: event?.dressCode ?? "")
         _linkURL = State(initialValue: event?.linkURL ?? "")
         _rsvpListPublic = State(initialValue: event?.rsvpListPublic ?? true)
+        _limitsSpots = State(initialValue: event?.capacity != nil)
+        _capacityText = State(initialValue: event?.capacity.map(String.init) ?? "")
         _currentCoverURL = State(initialValue: event?.coverImageURL)
     }
 
-    private var isValid: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
+    /// The limit to save: nil when spots aren't limited (or the field is
+    /// not a number yet).
+    private var capacity: Int? {
+        guard limitsSpots else { return nil }
+        return Int(capacityText.trimmingCharacters(in: .whitespaces))
+    }
+
+    private var capacityIsValid: Bool {
+        guard limitsSpots else { return true }
+        guard let capacity else { return false }
+        return (1...100_000).contains(capacity)
+    }
+
+    private var isValid: Bool {
+        !title.trimmingCharacters(in: .whitespaces).isEmpty && capacityIsValid
+    }
 
     var body: some View {
         NavigationStack {
@@ -115,6 +135,8 @@ struct EventFormView: View {
                                     .foregroundStyle(DukesTheme.textTertiary)
                             }
                         }
+
+                        spotsCard
                     }
 
                     if let existing {
@@ -190,6 +212,33 @@ struct EventFormView: View {
         }
     }
 
+    /// "Limit spots": past the limit, members join a waitlist that the server
+    /// moves up automatically when a spot opens (0018).
+    private var spotsCard: some View {
+        DukesCard {
+            VStack(alignment: .leading, spacing: DukesTheme.Spacing.sm) {
+                Toggle("Limit spots", isOn: $limitsSpots.animation())
+                    .font(.dukesBody())
+                    .foregroundStyle(DukesTheme.textPrimary)
+                    .tint(DukesTheme.accent)
+                if limitsSpots {
+                    DukesTextField(title: "Spots", text: $capacityText,
+                                   placeholder: "e.g. 40", keyboard: .numberPad)
+                    if !capacityText.trimmingCharacters(in: .whitespaces).isEmpty, !capacityIsValid {
+                        Text("Enter a number of spots, 1 or more.")
+                            .font(.dukesCaption())
+                            .foregroundStyle(DukesTheme.error)
+                    }
+                }
+                Text(limitsSpots
+                     ? "Once it's full, members can join the waitlist and move up in order when a spot opens. Lowering the limit never removes anyone already going."
+                     : "Any number of members can RSVP Going.")
+                    .font(.dukesCaption())
+                    .foregroundStyle(DukesTheme.textTertiary)
+            }
+        }
+    }
+
     private var coverPicker: some View {
         VStack(spacing: DukesTheme.Spacing.sm) {
             Group {
@@ -235,7 +284,9 @@ struct EventFormView: View {
             dressCode: nilIfBlank(dressCode),
             coverImageURL: coverURL,
             linkURL: normalizedLink(linkURL),
-            rsvpListPublic: rsvpListPublic
+            rsvpListPublic: rsvpListPublic,
+            // Sent as an explicit null when off, which removes a limit.
+            capacity: capacity
         )
     }
 

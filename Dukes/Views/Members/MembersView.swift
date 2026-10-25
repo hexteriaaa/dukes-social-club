@@ -39,7 +39,10 @@ struct MembersView: View {
             .toolbarBackground(DukesTheme.background, for: .navigationBar)
             .searchable(text: $vm.searchText, prompt: "Search name, work, neighborhood")
             .navigationDestination(for: DirectoryMember.self) { member in
-                MemberDetailView(member: member)
+                // An admin's change (number, year, removal) refreshes the list.
+                MemberDetailView(member: member) {
+                    Task { await vm.load() }
+                }
             }
         }
         .task { await vm.load() }

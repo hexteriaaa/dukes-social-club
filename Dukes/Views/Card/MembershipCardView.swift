@@ -3,7 +3,7 @@
 //  Dukes
 //
 //  The member's digital Dukes card: club branding, first name, member number,
-//  and a QR code generated from the member number.
+//  and a QR code that opens the club's website.
 //
 
 import SwiftUI
@@ -42,15 +42,17 @@ struct MembershipCardView: View {
 struct MembershipCard: View {
     let profile: Profile
 
-    private var qrString: String {
-        if let number = profile.memberNumber {
-            return String(format: "DUKES:%03d", number)
-        }
-        return "DUKES:PENDING"
-    }
+    /// What the QR encodes: the club's website, so anyone who scans the card
+    /// lands on dukessocialclub.com.
+    private static let qrString = "https://www.dukessocialclub.com"
+    /// The caption under the QR.
+    private static let qrCaption = "dukessocialclub.com"
 
+    /// The club-set joining year (set at approval), falling back to the
+    /// year the account was created — the same rule as the directory.
     private var memberSince: String {
-        profile.createdAt.formatted(.dateTime.year())
+        if let year = profile.memberSinceYear { return String(year) }
+        return profile.createdAt.formatted(.dateTime.year())
     }
 
     var body: some View {
@@ -115,7 +117,7 @@ struct MembershipCard: View {
     @ViewBuilder
     private var qrPanel: some View {
         VStack(spacing: DukesTheme.Spacing.sm) {
-            if let qr = QRCodeGenerator.image(from: qrString) {
+            if let qr = QRCodeGenerator.image(from: Self.qrString) {
                 Image(uiImage: qr)
                     .interpolation(.none)
                     .resizable()
@@ -134,7 +136,7 @@ struct MembershipCard: View {
                             .foregroundStyle(DukesTheme.textTertiary)
                     )
             }
-            Text(qrString)
+            Text(Self.qrCaption)
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .tracking(1)
                 .foregroundStyle(DukesTheme.textTertiary)

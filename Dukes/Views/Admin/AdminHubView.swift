@@ -2,11 +2,30 @@
 //  AdminHubView.swift
 //  Dukes
 //
-//  The admin control center: member approvals and content management.
-//  Only reachable by admins (gated where it's linked from).
+//  The admin control center: member approvals, the member roster, and
+//  content management. Only reachable by admins (gated where it's linked
+//  from).
 //
 
 import SwiftUI
+
+/// Admin screens that can be opened programmatically — My Profile pushes
+/// them when a tapped admin notification asks for Pending Requests or
+/// Reports.
+enum AdminDestination: Hashable {
+    case hub
+    case requests
+    case reports
+
+    @ViewBuilder
+    var view: some View {
+        switch self {
+        case .hub: AdminHubView()
+        case .requests: AdminRequestsView()
+        case .reports: AdminReportsView()
+        }
+    }
+}
 
 struct AdminHubView: View {
     var body: some View {
@@ -15,6 +34,9 @@ struct AdminHubView: View {
                 section("Members") {
                     AdminLink(title: "Pending Requests", systemImage: "person.badge.clock") {
                         AdminRequestsView()
+                    }
+                    AdminLink(title: "Members", systemImage: "person.3") {
+                        AdminMembersView()
                     }
                 }
 

@@ -2,13 +2,19 @@
 //  AdminRequestsView.swift
 //  Dukes
 //
-//  Admin-only screen listing pending membership requests with approve / deny.
+//  Admin-only screen listing pending membership requests. Approve opens a
+//  sheet with the membership terms, member number and member-since year;
+//  Deny asks for confirmation first.
 //
 
 import SwiftUI
 
 struct AdminRequestsView: View {
     @State private var vm = AdminViewModel()
+    /// The applicant whose approval sheet is open.
+    @State private var approving: PendingApplicant?
+    /// The applicant awaiting the Deny confirmation.
+    @State private var denying: PendingApplicant?
     private let priceService = MembershipPriceService.shared
 
     var body: some View {
@@ -24,6 +30,18 @@ struct AdminRequestsView: View {
                     }
                     .frame(minHeight: 300)
                 case .loaded:
+                    if let info = vm.infoMessage {
+                        Label(info, systemImage: "checkmark.seal")
+                            .font(.dukesCaption())
+                            .foregroundStyle(DukesTheme.accent)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if let error = vm.errorMessage {
+                        Text(error)
+                            .font(.dukesCaption())
+                            .foregroundStyle(DukesTheme.error)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     if vm.pending.isEmpty {
                         DukesEmptyView(
                             systemImage: "checkmark.seal",
@@ -31,21 +49,12 @@ struct AdminRequestsView: View {
                         )
                         .padding(.top, DukesTheme.Spacing.xxl)
                     } else {
-                        if let error = vm.errorMessage {
-                            Text(error)
-                                .font(.dukesCaption())
-                                .foregroundStyle(DukesTheme.error)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
                         ForEach(vm.pending) { applicant in
                             PendingRequestCard(
                                 applicant: applicant,
-                                price: priceService.price,
                                 isProcessing: vm.processing.contains(applicant.id),
-                                onApprove: { comped, trialDays in
-                                    Task { await vm.approve(applicant, comped: comped, trialDays: trialDays) }
-                                },
-                                onDeny: { Task { await vm.deny(applicant) } }
+                                onApprove: { approving = applicant },
+                                onDeny: { denying = applicant }
                             )
                         }
                     }
@@ -61,17 +70,42 @@ struct AdminRequestsView: View {
         .toolbarBackground(DukesTheme.background, for: .navigationBar)
         .refreshable { await vm.load() }
         .task { await vm.load() }
-        // For the "pays …" label (cached for the session).
+        // For the "pays …" wording in the approval sheet (cached for the session).
         .task { await priceService.load() }
+        .sheet(item: $approving) { applicant in
+            ApproveApplicantSheet(applicant: applicant, price: priceService.price) { membership, trialEnd, number, sinceYear in
+                try await vm.approve(applicant, membership: membership, trialEnd: trialEnd,
+                                     memberNumber: number, sinceYear: sinceYear)
+            }
+        }
+        .confirmationDialog(
+            "Deny \(denying.map { Self.possessiveName($0) } ?? "this") request?",
+            isPresented: Binding(
+                get: { denying != nil },
+                set: { if !$0 { denying = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: denying
+        ) { applicant in
+            Button("Deny", role: .destructive) {
+                Task { await vm.deny(applicant) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("They'll see that their application wasn't approved.")
+        }
+    }
+
+    /// "Sam's", or "this applicant's" for a blank name.
+    private static func possessiveName(_ applicant: PendingApplicant) -> String {
+        applicant.firstName.isEmpty ? "this applicant's" : "\(applicant.firstName)'s"
     }
 }
 
 private struct PendingRequestCard: View {
     let applicant: PendingApplicant
-    /// The Stripe price, once loaded; the menu falls back to plain wording.
-    let price: MembershipPrice?
     let isProcessing: Bool
-    let onApprove: (_ comped: Bool, _ trialDays: Int?) -> Void
+    let onApprove: () -> Void
     let onDeny: () -> Void
 
     var body: some View {
@@ -122,39 +156,14 @@ private struct PendingRequestCard: View {
                                         .strokeBorder(DukesTheme.error.opacity(0.5), lineWidth: 1)
                                 )
                         }
-                        Menu {
-                            Button {
-                                onApprove(false, nil)
-                            } label: {
-                                Label(
-                                    price.map { "Approve — pays \($0.shortText)" } ?? "Approve — paid membership",
-                                    systemImage: "creditcard"
-                                )
-                            }
-                            Button {
-                                onApprove(true, nil)
-                            } label: {
-                                Label("Approve — complimentary, never charged", systemImage: "gift")
-                            }
-                            Menu {
-                                ForEach([7, 14, 30, 60, 90], id: \.self) { days in
-                                    Button("\(days) days free") { onApprove(false, days) }
-                                }
-                            } label: {
-                                Label("Approve — with a free trial", systemImage: "clock")
-                            }
-                        } label: {
-                            HStack(spacing: DukesTheme.Spacing.xs) {
-                                Text("Approve")
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: 11, weight: .semibold))
-                            }
-                            .font(.system(size: 15, weight: .semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                            .background(DukesTheme.accent)
-                            .foregroundStyle(DukesTheme.background)
-                            .clipShape(RoundedRectangle(cornerRadius: DukesTheme.Radius.control, style: .continuous))
+                        Button(action: onApprove) {
+                            Text("Approve")
+                                .font(.system(size: 15, weight: .semibold))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 44)
+                                .background(DukesTheme.accent)
+                                .foregroundStyle(DukesTheme.background)
+                                .clipShape(RoundedRectangle(cornerRadius: DukesTheme.Radius.control, style: .continuous))
                         }
                     }
                 }

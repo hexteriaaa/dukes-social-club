@@ -33,3 +33,20 @@ struct PendingApplicant: Identifiable, Decodable, Hashable {
         case createdAt = "created_at"
     }
 }
+
+#if DEBUG
+extension PendingApplicant {
+    static let preview = PendingApplicant(
+        id: UUID(),
+        firstName: "Sam",
+        email: "sam@example.com",
+        occupation: "Photographer",
+        neighborhood: "Brooklyn Heights",
+        instagram: "sam.shoots",
+        interests: ["Film", "Jazz"],
+        bio: "New to the city and looking to meet people.",
+        photoURL: nil,
+        createdAt: Date()
+    )
+}
+#endif

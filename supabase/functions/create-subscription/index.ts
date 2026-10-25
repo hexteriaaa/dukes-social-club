@@ -115,6 +115,19 @@ function pickCurrentSubscription(subs: Stripe.Subscription[]): Stripe.Subscripti
   return current
 }
 
+// When the subscription is set to end, as an ISO timestamp (Stripe sends unix
+// seconds): its cancel_at when a cancellation is scheduled, else the end of the
+// current period when it cancels at period end. Null when it renews, or when
+// there is no subscription.
+function scheduledCancelAt(sub: Stripe.Subscription | null): string | null {
+  if (sub === null) return null
+  if (typeof sub.cancel_at === 'number') return new Date(sub.cancel_at * 1000).toISOString()
+  if (sub.cancel_at_period_end && typeof sub.current_period_end === 'number') {
+    return new Date(sub.current_period_end * 1000).toISOString()
+  }
+  return null
+}
+
 // Writes the member's CURRENT subscription to their profile and returns it.
 // Throws on any Stripe or database failure so the caller answers 500 (and
 // Stripe retries the webhook). If the profile has no customer id yet, this
@@ -137,6 +150,8 @@ async function reconcileMember(profile: MemberRow, customerId: string): Promise<
   const update: Record<string, string | null> = {
     subscription_status: current?.status ?? null,
     stripe_subscription_id: current?.id ?? null,
+    // When the current subscription stops renewing (the app's "cancels Nov 6").
+    subscription_cancel_at: scheduledCancelAt(current),
     // LEGACY mirror kept only for already-installed build 8 clients, which
     // route on it. Nothing new gates on membership_activated_at.
     membership_activated_at: hasAccess ? (profile.membership_activated_at ?? new Date().toISOString()) : null,

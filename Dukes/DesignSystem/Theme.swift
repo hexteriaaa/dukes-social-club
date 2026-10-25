@@ -41,6 +41,9 @@ enum DukesTheme {
     /// Error tint (kept muted to fit the palette).
     static let error = Color(hex: 0xE0897B)
 
+    /// Muted green for good standing ("Active", "Paying" status pills).
+    static let success = Color(hex: 0x6FBF8B)
+
     // MARK: Spacing
 
     enum Spacing {

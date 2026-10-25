@@ -39,6 +39,16 @@ struct Profile: Identifiable, Codable, Hashable {
     var trialEndsAt: Date?
     /// Club-set joining year shown on profiles; admin-only to change (0013).
     var memberSinceYear: Int?
+    /// When a canceled subscription stops: Stripe's cancel_at, or the period
+    /// end for a cancel-at-period-end. Written by the Edge Functions (0018).
+    var subscriptionCancelAt: Date?
+    /// Push notification preferences (0018). Each defaults to on; the member
+    /// may write these four columns on their own row.
+    var notifyClubNews: Bool
+    var notifyReplies: Bool
+    var notifyReminders: Bool
+    /// Admin alerts (new requests, reports). Only meaningful for admins.
+    var notifyAdmin: Bool
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -62,6 +72,11 @@ struct Profile: Identifiable, Codable, Hashable {
         case membershipComped = "membership_comped"
         case trialEndsAt = "trial_ends_at"
         case memberSinceYear = "member_since_year"
+        case subscriptionCancelAt = "subscription_cancel_at"
+        case notifyClubNews = "notify_club_news"
+        case notifyReplies = "notify_replies"
+        case notifyReminders = "notify_reminders"
+        case notifyAdmin = "notify_admin"
     }
 
     var isApproved: Bool { status == "approved" }
@@ -126,11 +141,19 @@ struct Profile: Identifiable, Codable, Hashable {
         return Self.billedSubscriptionStatuses.contains(subscriptionStatus)
     }
 
-    /// Whole days left in the trial (0 when it ends today), nil when not on one.
+    /// New York calendar days until the trial's end day (0 when it ends
+    /// today, 1 tomorrow), nil when not on one. Counted on the club's clock so
+    /// the pill, the Home banner and the reminder push agree.
     var trialDaysRemaining: Int? {
         guard let trialEndsAt, trialEndsAt > Date() else { return nil }
-        let days = Calendar.current.dateComponents([.day], from: Date(), to: trialEndsAt).day ?? 0
-        return max(0, days)
+        return max(0, ClubTime.daysUntil(trialEndsAt))
+    }
+
+    /// The Stripe subscription has been canceled but still runs until this
+    /// (future) moment, when access ends.
+    var pendingCancellationDate: Date? {
+        guard hasPaidSubscription, let subscriptionCancelAt, subscriptionCancelAt > Date() else { return nil }
+        return subscriptionCancelAt
     }
 
     /// Member number formatted for display, e.g. "No. 042".
@@ -173,6 +196,54 @@ extension Profile {
         membershipComped = try c.decodeIfPresent(Bool.self, forKey: .membershipComped) ?? false
         trialEndsAt = try c.decodeIfPresent(Date.self, forKey: .trialEndsAt)
         memberSinceYear = try c.decodeIfPresent(Int.self, forKey: .memberSinceYear)
+        // Added by migration 0018 — absent on databases that predate it.
+        subscriptionCancelAt = try c.decodeIfPresent(Date.self, forKey: .subscriptionCancelAt)
+        notifyClubNews = try c.decodeIfPresent(Bool.self, forKey: .notifyClubNews) ?? true
+        notifyReplies = try c.decodeIfPresent(Bool.self, forKey: .notifyReplies) ?? true
+        notifyReminders = try c.decodeIfPresent(Bool.self, forKey: .notifyReminders) ?? true
+        notifyAdmin = try c.decodeIfPresent(Bool.self, forKey: .notifyAdmin) ?? true
+    }
+}
+
+// MARK: - Notification preferences
+
+/// One of the member's push notification switches (the `notify_*` columns).
+enum NotificationPreference: String, CaseIterable, Identifiable {
+    case clubNews = "notify_club_news"
+    case replies = "notify_replies"
+    case reminders = "notify_reminders"
+    case admin = "notify_admin"
+
+    var id: String { rawValue }
+
+    /// The profiles column this switch writes.
+    var column: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .clubNews: return "Club news"
+        case .replies: return "Replies to my posts"
+        case .reminders: return "Reminders"
+        case .admin: return "Admin alerts"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .clubNews: return "New events and announcements"
+        case .replies: return "When a member replies to something you posted"
+        case .reminders: return "Events you're going to, waitlist spots, and your free trial"
+        case .admin: return "New membership requests and reports"
+        }
+    }
+
+    func isOn(in profile: Profile) -> Bool {
+        switch self {
+        case .clubNews: return profile.notifyClubNews
+        case .replies: return profile.notifyReplies
+        case .reminders: return profile.notifyReminders
+        case .admin: return profile.notifyAdmin
+        }
     }
 }
 
@@ -229,7 +300,12 @@ extension Profile {
         subscriptionStatus: "active",
         membershipComped: false,
         trialEndsAt: nil,
-        memberSinceYear: nil
+        memberSinceYear: nil,
+        subscriptionCancelAt: nil,
+        notifyClubNews: true,
+        notifyReplies: true,
+        notifyReminders: true,
+        notifyAdmin: true
     )
 }
 #endif

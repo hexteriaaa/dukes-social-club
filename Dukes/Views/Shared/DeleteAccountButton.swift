@@ -58,9 +58,9 @@ struct DeleteAccountButton: View {
         isDeleting = true
         defer { isDeleting = false }
         do {
-            try await AccountService.shared.deleteAccount()
-            // The account is gone; clear the local session (routes to sign-in).
-            try? await session.signOut()
+            // Deletes server-side, then signs out (routes to sign-in). A
+            // refusal — e.g. the club's only admin — shows its own sentence.
+            try await session.deleteAccount()
         } catch {
             errorMessage = friendlyMessage(for: error)
         }

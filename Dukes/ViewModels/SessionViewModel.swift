@@ -38,6 +38,12 @@ final class SessionViewModel {
     private var lastProfileLoad: Date?
     private static let foregroundRefreshInterval: TimeInterval = 60
 
+    /// True from verifying a password-reset code (which signs the member in)
+    /// until their new password is saved. Routing waits meanwhile, so the
+    /// reset sheet stays up to show a password error instead of the app
+    /// jumping in underneath it.
+    @ObservationIgnored private var isResettingPassword = false
+
     init() {
         listenForAuthChanges()
     }
@@ -68,7 +74,71 @@ final class SessionViewModel {
     }
 
     func signOut() async throws {
+        // Detach this phone from the member first: unregister_device needs
+        // their session, which the sign-out ends. (Bounded; never blocks.)
+        await PushService.shared.unregisterDevice()
         try await AuthService.shared.signOut()
+    }
+
+    /// Permanently delete the account (the delete-account Edge Function),
+    /// then clear the local session. Throws, with nothing deleted, when the
+    /// server refuses — e.g. 409 for the club's only admin.
+    func deleteAccount() async throws {
+        // Like signing out: unregister while the session still exists.
+        await PushService.shared.unregisterDevice()
+        do {
+            try await AccountService.shared.deleteAccount()
+        } catch {
+            // Still a member: keep notifications coming to this phone.
+            PushService.shared.registerDeviceIfNeeded()
+            throw error
+        }
+        // The account is gone; clear the local session (routes to sign-in).
+        try? await AuthService.shared.signOut()
+    }
+
+    // MARK: Forgot password
+
+    /// Email a 6-digit reset code.
+    func sendPasswordResetCode(email: String) async throws {
+        try await AuthService.shared.sendPasswordReset(email: email)
+    }
+
+    /// Verify the emailed code (which signs the member in), save the new
+    /// password, then route into the app. If the password is rejected after
+    /// the code was accepted, the member stays on the reset sheet with the
+    /// session held, and a retry only re-sends the password (codes are
+    /// single-use).
+    func resetPassword(email: String, code: String, newPassword: String) async throws {
+        isResettingPassword = true
+        do {
+            // Reuse a held session only if it belongs to this email. Otherwise
+            // verify this email's code, which replaces whatever session is held,
+            // so the new password never lands on a different account.
+            let heldEmail = AuthService.shared.currentUserEmail
+            if AuthService.shared.currentUserID == nil
+                || heldEmail?.caseInsensitiveCompare(email) != .orderedSame {
+                try await AuthService.shared.verifyPasswordResetCode(email: email, code: code)
+            }
+            try await AuthService.shared.updatePassword(newPassword)
+        } catch {
+            // Only keep holding the route if the code got us a session.
+            if AuthService.shared.currentUserID == nil { isResettingPassword = false }
+            throw error
+        }
+        isResettingPassword = false
+        await loadProfile()
+    }
+
+    /// The reset sheet closed before the new password was saved. If the
+    /// code had already signed the member in, sign out again so the app
+    /// matches the sign-in screen they're looking at.
+    func cancelPasswordReset() async {
+        guard isResettingPassword else { return }
+        isResettingPassword = false
+        if AuthService.shared.currentUserID != nil {
+            try? await signOut()
+        }
     }
 
     // MARK: Profile
@@ -129,6 +199,9 @@ final class SessionViewModel {
                 switch event {
                 case .initialSession, .signedIn, .tokenRefreshed, .userUpdated:
                     if session != nil {
+                        // A password reset in progress routes in itself once
+                        // the new password is saved.
+                        if self.isResettingPassword { continue }
                         await self.loadProfile()
                     } else {
                         self.profile = nil
@@ -155,6 +228,9 @@ final class SessionViewModel {
             self.profile = profile
             self.loadError = nil
             self.route = destination(for: profile)
+            // Pending members too: their "You're in" arrives as a push.
+            // Runs in the background; never delays routing.
+            PushService.shared.registerDeviceIfNeeded()
         } catch {
             // Authenticated, but the profile fetch failed (offline, timeout, 5xx).
             // Never downgrade an already-approved member on a transient error —

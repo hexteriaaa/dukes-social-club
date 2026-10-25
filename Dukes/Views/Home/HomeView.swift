@@ -4,30 +4,62 @@
 //
 //  The club's front page: pinned announcements, then the member feed.
 //  Gallery sits behind the top-left photo button, Profile behind the avatar.
+//  Above them, dismissible notices: the free-trial reminder and the soft
+//  prompt to turn on notifications. Tapped notifications for a post, Home,
+//  My Profile or the Admin Panel open from here (NotificationRouter).
 //
 
 import SwiftUI
 
 struct HomeView: View {
     @Environment(SessionViewModel.self) private var session
+    @Environment(NotificationRouter.self) private var router: NotificationRouter?
     @State private var home = HomeViewModel()
     @State private var feed = FeedViewModel()
     @State private var path: [FeedPost] = []
 
     @State private var showProfile = false
+    /// Admin screens pushed on the My Profile sheet (a tapped admin
+    /// notification opens Admin Panel → Pending Requests or Reports).
+    @State private var profileAdminPath: [AdminDestination] = []
     @State private var showGallery = false
     @State private var showComposer = false
     @State private var reportTarget: ReportTarget?
     @State private var blockTarget: BlockTarget?
     @State private var postToDelete: FeedPost?
 
+    /// The New York day the trial banner was last dismissed ("2026-12-27").
+    @AppStorage("dukes.home.trialBannerDismissedDay") private var trialBannerDismissedDay = ""
+    @AppStorage("dukes.home.pushPromptDismissed") private var pushPromptDismissed = false
+
+    private let push = PushService.shared
+    private let priceService = MembershipPriceService.shared
+
     private var viewerId: UUID? { session.profile?.id }
     private var viewerIsAdmin: Bool { session.profile?.isAdmin == true }
+
+    /// Days left when the member is in the last 7 days of a free trial
+    /// (not paying, not complimentary) and hasn't dismissed it today.
+    private var trialBannerDaysLeft: Int? {
+        guard let profile = session.profile,
+              !profile.hasComplimentaryAccess,
+              !profile.hasPaidSubscription,
+              let days = profile.trialDaysRemaining,
+              days <= 7,
+              trialBannerDismissedDay != ClubTime.dayString(Date())
+        else { return nil }
+        return days
+    }
+
+    private var showsPushPrompt: Bool {
+        push.canAsk && !pushPromptDismissed
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: DukesTheme.Spacing.lg) {
+                    notices
                     if !home.announcements.isEmpty {
                         announcements
                     }
@@ -75,8 +107,8 @@ struct HomeView: View {
                 )
             }
         }
-        .sheet(isPresented: $showProfile) {
-            MyProfileView()
+        .sheet(isPresented: $showProfile, onDismiss: { profileAdminPath = [] }) {
+            MyProfileView(adminPath: $profileAdminPath)
                 .environment(session)
                 .presentationDragIndicator(.visible)
         }
@@ -139,6 +171,10 @@ struct HomeView: View {
             guard case .idle = feed.state else { return }
             await reloadAll()
         }
+        // For the trial banner's "then $15 / month" (cached for the session).
+        .task { await priceService.load() }
+        .onAppear { handleNotification(router?.pending) }
+        .onChange(of: router?.pending) { _, destination in handleNotification(destination) }
     }
 
     private func open(_ post: FeedPost) {
@@ -150,6 +186,103 @@ struct HomeView: View {
     private func reloadAll() async {
         await home.load()
         await feed.load()
+    }
+
+    // MARK: Notices
+
+    @ViewBuilder
+    private var notices: some View {
+        if let days = trialBannerDaysLeft {
+            TrialEndingBanner(daysLeft: days, price: priceService.price?.longText) {
+                withAnimation { trialBannerDismissedDay = ClubTime.dayString(Date()) }
+            }
+            .padding(.top, DukesTheme.Spacing.sm)
+        }
+        if showsPushPrompt {
+            PushPromptCard(
+                onEnable: { Task { await push.requestAuthorization() } },
+                onDismiss: { withAnimation { pushPromptDismissed = true } }
+            )
+            .padding(.top, trialBannerDaysLeft == nil ? DukesTheme.Spacing.sm : 0)
+        }
+    }
+
+    // MARK: Tapped notifications
+
+    /// Opens what a tapped notification is about, when it belongs to Home: a
+    /// post, Home itself, My Profile (membership news) or the Admin Panel.
+    /// An event belongs to the Events tab, so Home only gets its sheets out
+    /// of the way.
+    private func handleNotification(_ destination: NotificationRouter.Destination?) {
+        guard let destination, let router else { return }
+        switch destination {
+        case .event:
+            dismissSheets()
+        case .home:
+            router.clear()
+            dismissSheets()
+            path = []
+        case .post(let id):
+            router.clear()
+            dismissSheets()
+            Task { await openPost(id) }
+        case .membership:
+            router.clear()
+            presentProfile(adminPath: [])
+        case .adminRequests:
+            router.clear()
+            presentProfile(adminPath: viewerIsAdmin ? [.hub, .requests] : [])
+        case .adminReports:
+            router.clear()
+            presentProfile(adminPath: viewerIsAdmin ? [.hub, .reports] : [])
+        }
+    }
+
+    private func dismissSheets() {
+        showProfile = false
+        showGallery = false
+        showComposer = false
+        reportTarget = nil
+    }
+
+    /// My Profile, optionally with Admin Panel screens pushed. If another
+    /// sheet is up, it closes first so the profile can present.
+    private func presentProfile(adminPath: [AdminDestination]) {
+        profileAdminPath = adminPath
+        guard !showProfile else { return }   // already open: the path moves
+        let otherSheetOpen = showGallery || showComposer || reportTarget != nil
+        showGallery = false
+        showComposer = false
+        reportTarget = nil
+        path = []
+        if otherSheetOpen {
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                showProfile = true
+            }
+        } else {
+            showProfile = true
+        }
+    }
+
+    /// A reply notification: open that post (from the feed if it's loaded,
+    /// else fetched on its own).
+    private func openPost(_ id: UUID) async {
+        if let post = feed.posts.first(where: { $0.id == id }) {
+            path = [post]
+            return
+        }
+        do {
+            if let post = try await FeedService.shared.fetchPost(id: id) {
+                path = [post]
+            } else {
+                feed.actionError = "That post is no longer available."
+            }
+        } catch {
+            if !isCancellation(error) {
+                feed.actionError = friendlyMessage(for: error)
+            }
+        }
     }
 
     // MARK: Announcements (pinned)
@@ -296,5 +429,6 @@ private struct AnnouncementCard: View {
 #Preview {
     HomeView()
         .environment(SessionViewModel(previewRoute: .approved, profile: .preview))
+        .environment(NotificationRouter())
 }
 #endif

@@ -252,6 +252,49 @@ struct DukesEmptyView: View {
     }
 }
 
+// MARK: - Segmented control
+
+/// A segmented choice in the brand's colors: the selected option is ivory
+/// with navy text, like the primary button. (Drawn in SwiftUI rather than
+/// restyling UISegmentedControl globally, which would reach into Stripe's
+/// screens too.)
+struct DukesSegmentedControl<Option: Hashable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    let label: (Option) -> String
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.self) { option in
+                let isSelected = option == selection
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) { selection = option }
+                } label: {
+                    Text(label(option))
+                        .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                        .foregroundStyle(isSelected ? DukesTheme.background : DukesTheme.textSecondary)
+                        .background(isSelected ? DukesTheme.accent : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: DukesTheme.Radius.control - 3, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(DukesTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: DukesTheme.Radius.control, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DukesTheme.Radius.control, style: .continuous)
+                .strokeBorder(DukesTheme.border, lineWidth: 1)
+        )
+    }
+}
+
 // MARK: - Themed text field
 
 struct DukesTextField: View {
