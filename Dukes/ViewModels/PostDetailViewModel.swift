@@ -46,8 +46,15 @@ final class PostDetailViewModel {
         return false
     }
 
+    private var isLoaded: Bool {
+        if case .loaded = state { return true }
+        return false
+    }
+
     func load() async {
-        if comments.isEmpty, !isUnavailable { state = .loading }
+        // As on the feed: only a first load shows the spinner, so a pull on a
+        // post with no replies keeps "No replies yet" on screen.
+        if !isLoaded, !isUnavailable { state = .loading }
         do {
             guard let fresh = try await FeedService.shared.fetchPost(id: post.id) else {
                 state = .unavailable
@@ -60,7 +67,7 @@ final class PostDetailViewModel {
             state = .loaded
         } catch {
             if isCancellation(error) {
-                if comments.isEmpty, !isUnavailable { state = .idle }
+                if !isLoaded, !isUnavailable { state = .idle }
                 return
             }
             if comments.isEmpty {

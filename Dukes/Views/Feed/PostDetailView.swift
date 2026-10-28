@@ -78,7 +78,7 @@ struct PostDetailView: View {
             .padding(.vertical, DukesTheme.Spacing.md)
         }
         .scrollDismissesKeyboard(.interactively)
-        .refreshable { await vm.load() }
+        .dukesRefreshable { await vm.load() }
         .safeAreaInset(edge: .bottom) {
             if !vm.isUnavailable {
                 replyBar

@@ -96,7 +96,7 @@ struct AdminMembersView: View {
             .padding(.horizontal, DukesTheme.Spacing.lg)
             .padding(.vertical, DukesTheme.Spacing.md)
         }
-        .refreshable { await vm.load() }
+        .dukesRefreshable { await vm.load() }
     }
 
     private var filterChips: some View {

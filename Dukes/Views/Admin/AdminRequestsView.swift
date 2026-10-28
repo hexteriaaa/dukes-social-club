@@ -68,7 +68,7 @@ struct AdminRequestsView: View {
         .navigationTitle("Pending Requests")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(DukesTheme.background, for: .navigationBar)
-        .refreshable { await vm.load() }
+        .dukesRefreshable { await vm.load() }
         .task { await vm.load() }
         // For the "pays …" wording in the approval sheet (cached for the session).
         .task { await priceService.load() }

@@ -87,7 +87,7 @@ struct MembersView: View {
             }
             .padding(.top, DukesTheme.Spacing.sm)
         }
-        .refreshable { await vm.load() }
+        .dukesRefreshable { await vm.load() }
     }
 
     private func sectionHeader(_ key: String) -> some View {

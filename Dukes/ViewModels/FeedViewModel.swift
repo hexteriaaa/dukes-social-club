@@ -29,19 +29,31 @@ final class FeedViewModel {
 
     /// Posts with a like request in flight, so a double tap can't race itself.
     private var likesInFlight: Set<UUID> = []
+    /// Bumped by every load; only the newest one writes its result.
+    private var loadGeneration = 0
 
     func load() async {
-        if posts.isEmpty { state = .loading }
+        // Only a feed that hasn't loaded yet shows the spinner. A refresh
+        // keeps what's on screen (the posts, or "No posts yet") until the new
+        // page lands: swapping it for the spinner mid-pull could get the
+        // pull cancelled, which then left the feed on the spinner.
+        if !isLoaded { state = .loading }
+        loadGeneration &+= 1
+        let generation = loadGeneration
         do {
             let page = try await FeedService.shared.fetchFeed()
+            // A newer load started meanwhile (a second pull, a block): its
+            // result wins, even if this one finishes later.
+            guard generation == loadGeneration else { return }
             posts = page
             reachedEnd = page.count < FeedService.pageSize
             actionError = nil
             state = .loaded
         } catch {
+            guard generation == loadGeneration else { return }
             if isCancellation(error) {
                 // The view went away mid-load; retry next time it appears.
-                if posts.isEmpty { state = .idle }
+                if !isLoaded { state = .idle }
                 return
             }
             if posts.isEmpty {
@@ -120,6 +132,11 @@ final class FeedViewModel {
     }
 
     // MARK: Private
+
+    private var isLoaded: Bool {
+        if case .loaded = state { return true }
+        return false
+    }
 
     private func apply(liked: Bool, to postId: UUID) {
         guard let index = posts.firstIndex(where: { $0.id == postId }) else { return }

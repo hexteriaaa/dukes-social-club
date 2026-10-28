@@ -63,7 +63,7 @@ struct EventsView: View {
             .padding(.horizontal, DukesTheme.Spacing.lg)
             .padding(.vertical, DukesTheme.Spacing.md)
         }
-        .refreshable { await vm.load() }
+        .dukesRefreshable { await vm.load() }
     }
 
     private func eventSection(_ title: String, events: [Event], showsSpots: Bool) -> some View {

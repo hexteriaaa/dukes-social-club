@@ -51,7 +51,7 @@ struct AdminReportsView: View {
             .padding(.horizontal, DukesTheme.Spacing.lg)
             .padding(.vertical, DukesTheme.Spacing.md)
         }
-        .refreshable { await load() }
+        .dukesRefreshable { await load() }
     }
 
     private func reportCard(_ report: Report) -> some View {

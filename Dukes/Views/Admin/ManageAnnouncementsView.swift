@@ -83,7 +83,7 @@ struct ManageAnnouncementsView: View {
                 .padding(.horizontal, DukesTheme.Spacing.lg)
                 .padding(.vertical, DukesTheme.Spacing.md)
             }
-            .refreshable { await load() }
+            .dukesRefreshable { await load() }
         }
     }
 

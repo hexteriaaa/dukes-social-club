@@ -97,7 +97,7 @@ struct HomeView: View {
                     .accessibilityLabel("My Profile")
                 }
             }
-            .refreshable { await reloadAll() }
+            .dukesRefreshable { await reloadAll() }
             .navigationDestination(for: FeedPost.self) { post in
                 PostDetailView(
                     post: post,

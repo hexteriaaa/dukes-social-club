@@ -71,7 +71,7 @@ struct GalleryView: View {
             .padding(.horizontal, 3)
             .padding(.top, 3)
         }
-        .refreshable { await vm.load() }
+        .dukesRefreshable { await vm.load() }
     }
 }
 
