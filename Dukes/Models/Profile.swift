@@ -230,7 +230,7 @@ enum NotificationPreference: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .clubNews: return "New events and announcements"
+        case .clubNews: return "New events, announcements and feed posts"
         case .replies: return "When a member replies to something you posted"
         case .reminders: return "Events you're going to, waitlist spots, and your free trial"
         case .admin: return "New membership requests and reports"
