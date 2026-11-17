@@ -19,6 +19,16 @@
 				<string>C617.1</string>
 			</array>
 		</dict>
+		<!-- Small app-only preferences: the club-day bookkeeping in ClubTime and
+		     Home's dismissed banners (@AppStorage). Read only by this app. -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
 	</array>
 </dict>
 </plist>
