@@ -25,3 +25,14 @@ xcuserdata/
 
 # Club photos already uploaded to Supabase — no need to version
 assets/gallery-inbox/
+
+# Local-only: Claude Code settings and App Store submission notes
+.claude/settings.local.json
+assets/app-store/app-review-reply.txt
+assets/app-store/app-store-connect.md
+
+# Screenshots that show real members (they're on the App Store, not needed here)
+assets/app-store/screenshots/05-home.png
+assets/app-store/screenshots/06-gallery.png
+assets/app-store/screenshots-upload/05-home.png
+assets/app-store/screenshots-upload/06-gallery.png
