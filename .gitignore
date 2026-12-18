@@ -36,3 +36,9 @@ assets/app-store/screenshots/05-home.png
 assets/app-store/screenshots/06-gallery.png
 assets/app-store/screenshots-upload/05-home.png
 assets/app-store/screenshots-upload/06-gallery.png
+
+# Local-only: internal planning notes, the upload copies of the App Store
+# screenshots, and the event screenshot that shows a member
+docs/build10-spec.md
+assets/app-store/screenshots-upload/
+assets/app-store/screenshots/04-event.png

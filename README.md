@@ -8,7 +8,6 @@ The iPhone app for **Dukes Social Club**, a private members' club. Members apply
   <img src="assets/app-store/screenshots/01-events.png" width="200" alt="Events">
   <img src="assets/app-store/screenshots/02-card.png" width="200" alt="Membership card">
   <img src="assets/app-store/screenshots/03-perk.png" width="200" alt="Partner perk">
-  <img src="assets/app-store/screenshots/04-event.png" width="200" alt="Event detail">
 </p>
 
 Designed, built and shipped by **Alexander Olivier** as a client project: the iOS app, the backend, payments and App Store release. The source is published with the club's permission (see [License](#license)).
@@ -45,7 +44,7 @@ Designed, built and shipped by **Alexander Olivier** as a client project: the iO
 - **Security lives in the database.** Every table has row-level security, so the server enforces who can see or change what, not the app. Members can't make themselves approved, an admin, complimentary or paid, even if they call the API directly. Privileged actions go through narrowly scoped `SECURITY DEFINER` functions.
 - **Billing is driven by Stripe.** The app starts a subscription through an Edge Function and collects payment with PaymentSheet. A Stripe webhook records the result on the member's profile, and if the webhook is slow a sync call reads the subscription from Stripe directly. Complimentary and trial memberships work the same way for the rest of the app.
 - **Push notifications go through a queue.** Database triggers add each notification to a queue table. `pg_net` calls the `send-push` Edge Function, which works out the recipients and the wording in SQL and sends to APNs. `pg_cron` retries anything unsent and sends the daily event and trial reminders. Recipient rules respect each member's notification settings and blocks, and new-post notifications are throttled per author.
-- **Built to pass App Store review.** Posts can be reported and authors blocked, members accept community guidelines before joining, accounts can be deleted from inside the app, and the app ships a privacy manifest.
+- **App Store compliance.** Posts can be reported and authors blocked, members accept community guidelines before joining, accounts can be deleted from inside the app, and the app ships a privacy manifest.
 
 ## Project structure
 
@@ -57,7 +56,7 @@ Dukes/                  iOS app
   Services/             Supabase, Stripe and push clients
   DesignSystem/         Colors, type and shared components
 supabase/
-  migrations/           Postgres schema, RLS policies, functions and cron jobs (0001–0019)
+  migrations/           Postgres schema, RLS policies, functions and cron jobs (0001–0020)
   functions/            Edge Functions: Stripe subscription, webhook and portal, push sender,
                         account deletion, member removal
 ```
