@@ -1,6 +1,6 @@
 # Dukes Social Club
 
-The iPhone app for **Dukes Social Club**, a private members' club. Members apply, get approved, pay their dues, and then use the app for events, perks, the member feed and their digital membership card.
+The iPhone app for **Dukes Social Club**, a private members' club in New York City. Members apply, get approved, pay their dues, and then use the app for events, perks, the member feed and their digital membership card.
 
 **[Download on the App Store](https://apps.apple.com/app/id6808289947)**
 
